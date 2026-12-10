@@ -77,10 +77,25 @@ const tripSchema = new mongoose.Schema(
       type: { type: String, default: '', trim: true },
       summary: { type: String, default: '', trim: true },
     },
-    // Shared placeholder for Member 4 (F13: Budget Calculator)
+    // Member 4 (F13: Budget Calculator) - embedded budget, no separate collection.
+    // estimatedTotal / estimatedPerPerson are calculated by the backend (utils/budgetCalculator.js).
     budget: {
-      currency: { type: String, default: 'BDT' },
-      items: { type: Array, default: [] },
+      currency: { type: String, default: 'BDT', uppercase: true, trim: true },
+      items: {
+        type: [
+          {
+            _id: false,
+            category: {
+              type: String,
+              enum: ['transport', 'accommodation', 'food', 'activities', 'miscellaneous'],
+              required: true,
+            },
+            description: { type: String, required: true, trim: true, maxlength: 200 },
+            estimatedAmount: { type: Number, required: true, min: 0 },
+          },
+        ],
+        default: [],
+      },
       estimatedTotal: { type: Number, default: 0 },
       estimatedPerPerson: { type: Number, default: 0 },
     },

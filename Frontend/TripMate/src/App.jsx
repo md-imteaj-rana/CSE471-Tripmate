@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getTrips } from './api/tripApi';
 import HostTripForm from './components/HostTripForm';
+import TripBudgetPanel from './components/TripBudgetPanel';
+import { formatMoney } from './utils/budget';
 
 function formatDate(dateStr) {
   if (!dateStr) return 'TBD';
@@ -11,6 +13,7 @@ export default function App() {
   const [trips, setTrips] = useState([]);
   const [loadingTrips, setLoadingTrips] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [openBudgetId, setOpenBudgetId] = useState(null);
 
   useEffect(() => {
     getTrips()
@@ -21,6 +24,11 @@ export default function App() {
 
   function handleTripCreated(newTrip) {
     setTrips((prev) => [newTrip, ...prev]);
+  }
+
+  // After a budget is saved, update the trip in the list so totals refresh everywhere
+  function handleBudgetSaved(tripId, budget) {
+    setTrips((prev) => prev.map((t) => (t._id === tripId ? { ...t, budget } : t)));
   }
 
   return (
@@ -80,6 +88,12 @@ export default function App() {
                   <span>Type : {trip.tripType}</span>
                   <span>Max members: {trip.maxParticipants}</span>
                   <span>Deadline : {formatDate(trip.registrationDeadline)}</span>
+                  <span>
+                    Budget :{' '}
+                    {trip.budget?.estimatedPerPerson > 0
+                      ? `${formatMoney(trip.budget.estimatedPerPerson, trip.budget.currency)} / person`
+                      : 'Not set'}
+                  </span>
                 </div>
 
                 <span
@@ -89,6 +103,21 @@ export default function App() {
                 >
                   {trip.status}
                 </span>
+
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <button
+                    type="button"
+                    className="nav-btn"
+                    aria-expanded={openBudgetId === trip._id}
+                    onClick={() => setOpenBudgetId(openBudgetId === trip._id ? null : trip._id)}
+                  >
+                    {openBudgetId === trip._id ? 'Hide Budget' : 'Budget & Expenses'}
+                  </button>
+                </div>
+
+                {openBudgetId === trip._id && (
+                  <TripBudgetPanel trip={trip} onBudgetSaved={handleBudgetSaved} />
+                )}
               </article>
             ))}
           </div>
