@@ -36,3 +36,27 @@ export async function getTrips() {
   }
   return result.data || [];
 }
+
+// ---- Budget & Expense Calculator (Member 4 - F13) ----
+
+export async function getTripBudget(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/budget`);
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to load budget.');
+  }
+  return result.data;
+}
+
+export async function saveTripBudget(tripId, budget) {
+  const response = await fetch(`/api/trips/${tripId}/budget`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ budget }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to save budget.');
+  }
+  return result.data;
+}

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { createTrip } from '../api/tripApi';
+import { toApiBudget, validateItems } from '../utils/budget';
+import BudgetEditor from './BudgetEditor';
 
 const DESTINATIONS = [
   "Cox's Bazar",
@@ -35,6 +37,8 @@ export default function HostTripForm({ onTripCreated }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [budgetCurrency, setBudgetCurrency] = useState('BDT');
+  const [budgetItems, setBudgetItems] = useState([]);
   const fileInputRef = useRef(null);
 
   function updateField(name, value) {
@@ -87,6 +91,12 @@ export default function HostTripForm({ onTripCreated }) {
       return;
     }
 
+    const budgetProblem = validateItems(budgetItems);
+    if (budgetProblem) {
+      setError(budgetProblem);
+      return;
+    }
+
     setLoading(true);
     try {
       const rulesArray = form.rulesText
@@ -117,10 +127,13 @@ export default function HostTripForm({ onTripCreated }) {
           type: form.accommodationType.trim(),
           summary: form.accommodationSummary.trim(),
         },
+        budget: toApiBudget(budgetCurrency, budgetItems),
       });
 
       setSuccess(response.message);
       setForm(INITIAL_FORM);
+      setBudgetItems([]);
+      setBudgetCurrency('BDT');
       setCustomPlace(false);
       onTripCreated(response.data);
     } catch (err) {
@@ -422,6 +435,21 @@ export default function HostTripForm({ onTripCreated }) {
             />
           </div>
         </div>
+      </fieldset>
+
+      {/* Trip Budget & Expense Calculator (F13) */}
+      <fieldset className="details-fieldset">
+        <legend>Trip Budget &amp; Expenses (Optional)</legend>
+        <BudgetEditor
+          currency={budgetCurrency}
+          items={budgetItems}
+          maxParticipants={form.maxParticipants}
+          onChange={({ currency, items }) => {
+            setBudgetCurrency(currency);
+            setBudgetItems(items);
+            setError('');
+          }}
+        />
       </fieldset>
 
       {/* Bottom Action Buttons */}

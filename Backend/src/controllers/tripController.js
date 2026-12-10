@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
+import { buildBudget } from '../utils/budgetCalculator.js';
 
 // Temporary default host ID until shared login is added later by the team
 const DEFAULT_HOST_ID = new mongoose.Types.ObjectId('660000000000000000000001');
@@ -21,6 +22,7 @@ export async function createTrip(req, res, next) {
       rules = [],
       transportPreview = {},
       accommodationPreview = {},
+      budget,
     } = req.body;
 
     // 1. Check required fields
@@ -67,6 +69,16 @@ export async function createTrip(req, res, next) {
         success: false,
         message: 'Max capacity must be a whole number of at least 1.',
       });
+    }
+
+    // Optional budget (F13): validate and calculate totals on the backend
+    let calculatedBudget;
+    if (budget) {
+      const budgetResult = buildBudget(budget, capacity);
+      if (budgetResult.error) {
+        return res.status(400).json({ success: false, message: budgetResult.error });
+      }
+      calculatedBudget = budgetResult.budget;
     }
 
     const hostId = req.user?._id || DEFAULT_HOST_ID;
@@ -118,6 +130,7 @@ export async function createTrip(req, res, next) {
         type: accommodationPreview.type || '',
         summary: accommodationPreview.summary || '',
       },
+      ...(calculatedBudget && { budget: calculatedBudget }),
     });
 
     res.status(201).json({
