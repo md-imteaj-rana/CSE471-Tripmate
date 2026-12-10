@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDbStatus } from '../config/db.js';
+import tripRoutes from './tripRoutes.js';
 
 const router = Router();
 
@@ -11,5 +12,7 @@ router.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+router.use('/trips', tripRoutes);
 
 export default router;

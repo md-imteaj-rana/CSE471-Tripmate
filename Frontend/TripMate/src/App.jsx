@@ -1,122 +1,99 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
+import { getTrips } from './api/tripApi';
+import HostTripForm from './components/HostTripForm';
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function formatDate(dateStr) {
+  if (!dateStr) return 'TBD';
+  return new Date(dateStr).toLocaleDateString('en-GB');
 }
 
-export default App
+export default function App() {
+  const [trips, setTrips] = useState([]);
+  const [loadingTrips, setLoadingTrips] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    getTrips()
+      .then((data) => setTrips(data))
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoadingTrips(false));
+  }, []);
+
+  function handleTripCreated(newTrip) {
+    setTrips((prev) => [newTrip, ...prev]);
+  }
+
+  return (
+    <div className="app-shell">
+      {/* Left Grey Sidebar with Blue TN Logo */}
+      <aside>
+        <button type="button" className="tn-logo" aria-label="TripMate">
+          <span>TN</span>
+        </button>
+      </aside>
+
+      {/* White Rounded Main Panel */}
+      <main className="main-panel">
+        <header className="top-nav">
+          <button type="button" className="nav-btn">Home</button>
+          <button type="button" className="nav-btn" aria-label="Notifications">🔔</button>
+          <button type="button" className="nav-btn">My Trips</button>
+          <button type="button" className="nav-btn">Chats</button>
+          <button type="button" className="nav-btn">Profile</button>
+          <button type="button" className="nav-btn">Logout</button>
+        </header>
+
+        <h1 className="page-title">Let&apos;s plan a trip!</h1>
+
+        <HostTripForm onTripCreated={handleTripCreated} />
+
+        {/* Live list of trips saved in MongoDB */}
+        <section aria-labelledby="saved-trips-heading">
+          <h2 id="saved-trips-heading" className="section-title">
+            Saved Trips in MongoDB ({trips.length})
+          </h2>
+
+          {loadingTrips && <p>Loading trips...</p>}
+          {loadError && <div className="alert alert--error">{loadError}</div>}
+
+          {!loadingTrips && !loadError && trips.length === 0 && (
+            <p>No trips created yet. Fill the form above to save a draft or post a trip.</p>
+          )}
+
+          <div className="trip-list">
+            {trips.map((trip) => (
+              <article key={trip._id} className="trip-card">
+                {trip.coverImageUrl ? (
+                  <img src={trip.coverImageUrl} alt={trip.destination?.name || trip.title} />
+                ) : (
+                  <div className="trip-card__placeholder">No Photo</div>
+                )}
+
+                <div className="trip-card__info">
+                  <strong>{trip.title}</strong>
+                  <span>Destination : {trip.destination?.name}</span>
+                  <span>Start Date : {formatDate(trip.startAt)}</span>
+                  <span>Return Date : {formatDate(trip.endAt)}</span>
+                </div>
+
+                <div className="trip-card__info">
+                  <span>Type : {trip.tripType}</span>
+                  <span>Max members: {trip.maxParticipants}</span>
+                  <span>Deadline : {formatDate(trip.registrationDeadline)}</span>
+                </div>
+
+                <span
+                  className={`status-badge ${
+                    trip.status === 'draft' ? 'status-badge--draft' : ''
+                  }`}
+                >
+                  {trip.status}
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
