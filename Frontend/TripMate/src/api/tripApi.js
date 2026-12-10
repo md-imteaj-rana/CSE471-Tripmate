@@ -1,4 +1,4 @@
-// Simple API helper to talk to the Express backend (proxied to http://127.0.0.1:5001)
+import { auth } from '../../firebase.config.js';
 
 async function parseJsonSafely(response) {
   const text = await response.text();
@@ -14,10 +14,94 @@ async function parseJsonSafely(response) {
   }
 }
 
+async function getAuthHeaders(explicitToken) {
+  const token = explicitToken || (auth.currentUser ? await auth.currentUser.getIdToken() : '');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// ---- Authentication, Profile & Universities ----
+
+export async function syncUserProfile(idToken, profileData = {}) {
+  const response = await fetch('/api/auth/sync', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders(idToken)),
+    },
+    body: JSON.stringify(profileData),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    const error = new Error(result.message || 'Failed to sync user profile.');
+    error.code = result.code;
+    throw error;
+  }
+  return result.data;
+}
+
+export async function getCurrentUser(explicitToken) {
+  const response = await fetch('/api/users/me', {
+    headers: await getAuthHeaders(explicitToken),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    const err = new Error(result.message || 'Failed to load current user.');
+    err.code = result.code;
+    throw err;
+  }
+  return result.data;
+}
+
+export async function updateMyProfile(profileData) {
+  const response = await fetch('/api/users/me', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(profileData),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to update profile.');
+  }
+  return result.data;
+}
+
+export async function getUniversities() {
+  const response = await fetch('/api/universities');
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to load universities.');
+  }
+  return result.data || [];
+}
+
+export async function createUniversity(data) {
+  const response = await fetch('/api/universities', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(data),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to add university.');
+  }
+  return result.data;
+}
+
+// ---- Trips (Member 1 F1 Discovery + Member 2 F5 Creation) ----
+
 export async function createTrip(tripData) {
   const response = await fetch('/api/trips', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
     body: JSON.stringify(tripData),
   });
 
@@ -28,8 +112,18 @@ export async function createTrip(tripData) {
   return result;
 }
 
-export async function getTrips() {
-  const response = await fetch('/api/trips');
+export async function getTrips(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '' && value !== false) {
+      params.set(key, String(value));
+    }
+  });
+
+  const query = params.toString();
+  const response = await fetch(`/api/trips${query ? `?${query}` : ''}`, {
+    headers: await getAuthHeaders(),
+  });
   const result = await parseJsonSafely(response);
   if (!response.ok) {
     throw new Error(result.message || 'Failed to load trips.');
@@ -37,10 +131,23 @@ export async function getTrips() {
   return result.data || [];
 }
 
+export async function getTripById(tripId) {
+  const response = await fetch(`/api/trips/${tripId}`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to load trip.');
+  }
+  return result.data;
+}
+
 // ---- Budget & Expense Calculator (Member 4 - F13) ----
 
 export async function getTripBudget(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/budget`);
+  const response = await fetch(`/api/trips/${tripId}/budget`, {
+    headers: await getAuthHeaders(),
+  });
   const result = await parseJsonSafely(response);
   if (!response.ok) {
     throw new Error(result.message || 'Failed to load budget.');
@@ -51,7 +158,10 @@ export async function getTripBudget(tripId) {
 export async function saveTripBudget(tripId, budget) {
   const response = await fetch(`/api/trips/${tripId}/budget`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
     body: JSON.stringify({ budget }),
   });
   const result = await parseJsonSafely(response);

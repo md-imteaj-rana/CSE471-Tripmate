@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { getDbStatus } from '../config/db.js';
+import authRoutes from './authRoutes.js';
 import tripRoutes from './tripRoutes.js';
+import universityRoutes from './universityRoutes.js';
 
 const router = Router();
 
@@ -13,6 +15,8 @@ router.get('/health', (req, res) => {
   });
 });
 
+router.use('/', authRoutes);
+router.use('/universities', universityRoutes);
 router.use('/trips', tripRoutes);
 
 export default router;

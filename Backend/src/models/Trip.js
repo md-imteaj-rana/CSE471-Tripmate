@@ -6,6 +6,7 @@ const tripSchema = new mongoose.Schema(
   {
     hostId: {
       type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
       required: true,
     },
     title: {
@@ -102,6 +103,12 @@ const tripSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Member 1 (F1: Trip Browsing, Search & Filtering) read indexes
+tripSchema.index({ hostId: 1 });
+tripSchema.index({ status: 1, startAt: 1 });
+tripSchema.index({ 'destination.name': 1 });
+tripSchema.index({ 'budget.estimatedPerPerson': 1 });
 
 const Trip = mongoose.model('Trip', tripSchema);
 

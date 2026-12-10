@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
 import { BUDGET_CATEGORIES, buildBudget, getBreakdown } from '../utils/budgetCalculator.js';
+import { emitTripsChanged } from '../config/socket.js';
 
 // Same temporary host ID as tripController until shared login is added by the team
 const DEFAULT_HOST_ID = '660000000000000000000001';
@@ -82,6 +83,8 @@ export async function saveTripBudget(req, res, next) {
 
     trip.budget = result.budget;
     await trip.save();
+
+    emitTripsChanged({ action: 'budget_updated', tripId: String(trip._id) });
 
     res.status(200).json({
       success: true,

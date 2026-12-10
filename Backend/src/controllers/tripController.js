@@ -1,11 +1,135 @@
 import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
+import '../models/User.js';
+import '../models/University.js';
 import { buildBudget } from '../utils/budgetCalculator.js';
+import { emitTripsChanged } from '../config/socket.js';
 
-// Temporary default host ID until shared login is added later by the team
-const DEFAULT_HOST_ID = new mongoose.Types.ObjectId('660000000000000000000001');
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-// POST /api/trips — Create and save a draft or published (upcoming) trip
+function getStartOfToday() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return now;
+}
+
+async function getAcceptedCountsByTripIds(tripIds) {
+  if (!tripIds.length || !mongoose.connection.db) return new Map();
+
+  const counts = new Map();
+  const collectionNames = ['tripParticipants', 'tripparticipants'];
+
+  for (const name of collectionNames) {
+    try {
+      const rows = await mongoose.connection.db
+        .collection(name)
+        .aggregate([
+          { $match: { tripId: { $in: tripIds }, status: 'accepted' } },
+          { $group: { _id: '$tripId', count: { $sum: 1 } } },
+        ])
+        .toArray();
+
+      for (const row of rows) {
+        const key = String(row._id);
+        counts.set(key, (counts.get(key) || 0) + row.count);
+      }
+    } catch {
+      // Collection may not exist yet before Member 3 implements F9.
+    }
+  }
+
+  return counts;
+}
+
+function formatHostSummary(hostDoc) {
+  if (!hostDoc || typeof hostDoc !== 'object' || !hostDoc.profile) {
+    return {
+      _id: hostDoc ? String(hostDoc) : null,
+      displayName: 'TripMate Student Host',
+      username: 'host',
+      avatarUrl: '',
+      university: null,
+      ratingSummary: { average: 0, reviewCount: 0 },
+      travelGuideBadge: { earned: false },
+      isVerified: false,
+    };
+  }
+
+  return {
+    _id: hostDoc._id,
+    publicUserId: hostDoc.publicUserId,
+    username: hostDoc.username,
+    displayName: hostDoc.profile.displayName,
+    avatarUrl: hostDoc.profile.avatarUrl || '',
+    university: hostDoc.universityId
+      ? {
+          _id: hostDoc.universityId._id || hostDoc.universityId,
+          name: hostDoc.universityId.name,
+          shortName: hostDoc.universityId.shortName,
+        }
+      : null,
+    ratingSummary: hostDoc.ratingSummary || { average: 0, reviewCount: 0 },
+    travelGuideBadge: hostDoc.travelGuideBadge || { earned: false },
+    isVerified: Boolean(hostDoc.emailVerifiedAt),
+  };
+}
+
+function computeAvailability(trip, acceptedCount) {
+  const remainingSeats = Math.max(0, trip.maxParticipants - acceptedCount);
+  const now = new Date();
+  const deadlineEnd = new Date(trip.registrationDeadline);
+  deadlineEnd.setHours(23, 59, 59, 999);
+
+  let availabilityStatus = 'Open';
+  if (trip.status === 'cancelled') {
+    availabilityStatus = 'Cancelled';
+  } else if (trip.status !== 'upcoming' || trip.registrationOpen === false || now > deadlineEnd) {
+    availabilityStatus = 'Closed';
+  } else if (remainingSeats <= 0) {
+    availabilityStatus = 'Full';
+  }
+
+  return {
+    acceptedCount,
+    remainingSeats,
+    isFull: remainingSeats <= 0,
+    availabilityStatus,
+  };
+}
+
+function formatPublicTrip(tripDoc, acceptedCount = 0) {
+  const trip = tripDoc.toObject ? tripDoc.toObject() : tripDoc;
+  const hostSummary = formatHostSummary(trip.hostId);
+  const availability = computeAvailability(trip, acceptedCount);
+
+  return {
+    _id: trip._id,
+    hostId: hostSummary._id,
+    hostSummary,
+    title: trip.title,
+    description: trip.description,
+    coverImageUrl: trip.coverImageUrl || '',
+    tripType: trip.tripType,
+    destination: trip.destination,
+    startAt: trip.startAt,
+    endAt: trip.endAt,
+    registrationDeadline: trip.registrationDeadline,
+    maxParticipants: trip.maxParticipants,
+    status: trip.status,
+    registrationOpen: trip.registrationOpen !== false,
+    rules: trip.rules || [],
+    transportPreview: trip.transportPreview || { mode: '', summary: '' },
+    accommodationPreview: trip.accommodationPreview || { type: '', summary: '' },
+    budget: trip.budget || { currency: 'BDT', items: [], estimatedTotal: 0, estimatedPerPerson: 0 },
+    ...availability,
+    createdAt: trip.createdAt,
+    updatedAt: trip.updatedAt,
+  };
+}
+
+// POST /api/trips — Create and save a draft or published (upcoming) trip (Member 2 - F5)
 export async function createTrip(req, res, next) {
   try {
     const {
@@ -25,7 +149,6 @@ export async function createTrip(req, res, next) {
       budget,
     } = req.body;
 
-    // 1. Check required fields
     const destinationName =
       typeof destination === 'string' ? destination.trim() : destination?.name?.trim();
 
@@ -44,7 +167,6 @@ export async function createTrip(req, res, next) {
       });
     }
 
-    // 2. Validate dates and capacity
     const startDate = new Date(startAt);
     const endDate = new Date(endAt);
     const deadlineDate = new Date(registrationDeadline);
@@ -71,7 +193,6 @@ export async function createTrip(req, res, next) {
       });
     }
 
-    // Optional budget (F13): validate and calculate totals on the backend
     let calculatedBudget;
     if (budget) {
       const budgetResult = buildBudget(budget, capacity);
@@ -81,10 +202,9 @@ export async function createTrip(req, res, next) {
       calculatedBudget = budgetResult.budget;
     }
 
-    const hostId = req.user?._id || DEFAULT_HOST_ID;
+    const hostId = req.user._id;
     const tripStatus = status === 'upcoming' ? 'upcoming' : 'draft';
 
-    // 3. Before publishing, make sure the host has no overlapping upcoming/ongoing trip
     if (tripStatus === 'upcoming') {
       const overlappingTrip = await Trip.findOne({
         hostId,
@@ -101,7 +221,6 @@ export async function createTrip(req, res, next) {
       }
     }
 
-    // 4. Save the new trip in MongoDB
     const cleanRules = Array.isArray(rules)
       ? rules.map((r) => String(r).trim()).filter(Boolean)
       : [];
@@ -133,39 +252,143 @@ export async function createTrip(req, res, next) {
       ...(calculatedBudget && { budget: calculatedBudget }),
     });
 
+    await newTrip.populate({
+      path: 'hostId',
+      select: 'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
+      populate: { path: 'universityId', select: 'name shortName' },
+    });
+
+    emitTripsChanged({ action: 'created', tripId: String(newTrip._id), status: newTrip.status });
+
     res.status(201).json({
       success: true,
       message:
         tripStatus === 'upcoming'
           ? 'Trip published successfully!'
           : 'Trip saved as draft!',
-      data: newTrip,
+      data: formatPublicTrip(newTrip, 0),
     });
   } catch (error) {
     next(error);
   }
 }
 
-// GET /api/trips — Retrieve saved trips from MongoDB
+// GET /api/trips — Browse, search, and filter published trips (Member 1 - F1)
+// Supports ?mine=true for the authenticated host's own hosted trips (including drafts).
 export async function getTrips(req, res, next) {
   try {
+    const {
+      mine,
+      status,
+      search,
+      q,
+      destination,
+      startDate,
+      endDate,
+      maxBudget,
+      seatsOnly,
+      tripType,
+    } = req.query;
+
     const filter = {};
-    if (req.query.status) {
-      filter.status = req.query.status;
+    const isAdmin = req.user?.role === 'admin';
+    const isMine = mine === 'true';
+
+    if (isMine) {
+      filter.hostId = req.user._id;
+      if (status && status !== 'all') {
+        filter.status = status;
+      }
+    } else if (isAdmin && status === 'all') {
+      // Admin moderation visibility can inspect all statuses
+    } else if (isAdmin && status && status !== 'upcoming') {
+      filter.status = status;
+    } else {
+      // Member 1 Homepage discovery: upcoming published trips with open registration
+      filter.status = 'upcoming';
+      filter.registrationOpen = { $ne: false };
+      filter.registrationDeadline = { $gte: getStartOfToday() };
     }
 
-    const trips = await Trip.find(filter).sort({ createdAt: -1 });
+    const searchTerm = (search ?? q ?? '').trim();
+    if (searchTerm) {
+      const rx = new RegExp(escapeRegex(searchTerm), 'i');
+      filter.$or = [
+        { title: rx },
+        { 'destination.name': rx },
+        { 'destination.country': rx },
+        { description: rx },
+        { tripType: rx },
+      ];
+    }
+
+    if (destination?.trim()) {
+      filter['destination.name'] = new RegExp(escapeRegex(destination.trim()), 'i');
+    }
+
+    if (tripType?.trim() && tripType !== 'all') {
+      filter.tripType = tripType.trim();
+    }
+
+    if (startDate) {
+      const parsedStart = new Date(startDate);
+      if (Number.isNaN(parsedStart.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid start date filter.' });
+      }
+      parsedStart.setHours(0, 0, 0, 0);
+      filter.startAt = { $gte: parsedStart };
+    }
+
+    if (endDate) {
+      const parsedEnd = new Date(endDate);
+      if (Number.isNaN(parsedEnd.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid return date filter.' });
+      }
+      parsedEnd.setHours(23, 59, 59, 999);
+      filter.endAt = { $lte: parsedEnd };
+    }
+
+    if (maxBudget !== undefined && maxBudget !== '') {
+      const budgetLimit = Number(maxBudget);
+      if (!Number.isFinite(budgetLimit) || budgetLimit < 0) {
+        return res.status(400).json({ success: false, message: 'Invalid max budget filter.' });
+      }
+      filter['budget.estimatedPerPerson'] = { $lte: budgetLimit };
+    }
+
+    const sortOrder = isMine ? { createdAt: -1 } : { startAt: 1, createdAt: -1 };
+
+    const trips = await Trip.find(filter)
+      .populate({
+        path: 'hostId',
+        select:
+          'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
+        populate: { path: 'universityId', select: 'name shortName' },
+      })
+      .sort(sortOrder);
+
+    const tripIds = trips.map((t) => t._id);
+    const acceptedCounts = await getAcceptedCountsByTripIds(tripIds);
+
+    let results = trips.map((trip) =>
+      formatPublicTrip(trip, acceptedCounts.get(String(trip._id)) || 0)
+    );
+
+    if (seatsOnly === 'true') {
+      results = results.filter((trip) => trip.remainingSeats > 0);
+    }
 
     res.status(200).json({
       success: true,
-      data: trips,
+      count: results.length,
+      data: results,
     });
   } catch (error) {
     next(error);
   }
 }
 
-// GET /api/trips/:tripId — Retrieve one trip by ID
+// GET /api/trips/:tripId — Retrieve public trip summary by ID
 export async function getTripById(req, res, next) {
   try {
     const { tripId } = req.params;
@@ -174,14 +397,29 @@ export async function getTripById(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid trip ID.' });
     }
 
-    const trip = await Trip.findById(tripId);
+    const trip = await Trip.findById(tripId).populate({
+      path: 'hostId',
+      select:
+        'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
+      populate: { path: 'universityId', select: 'name shortName' },
+    });
+
     if (!trip) {
       return res.status(404).json({ success: false, message: 'Trip not found.' });
     }
 
+    const isHost = req.user && String(trip.hostId?._id || trip.hostId) === String(req.user._id);
+    const isAdmin = req.user?.role === 'admin';
+    if (trip.status === 'draft' && !isHost && !isAdmin) {
+      return res.status(404).json({ success: false, message: 'Trip not found.' });
+    }
+
+    const acceptedCounts = await getAcceptedCountsByTripIds([trip._id]);
+    const formatted = formatPublicTrip(trip, acceptedCounts.get(String(trip._id)) || 0);
+
     res.status(200).json({
       success: true,
-      data: trip,
+      data: formatted,
     });
   } catch (error) {
     next(error);

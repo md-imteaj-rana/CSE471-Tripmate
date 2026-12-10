@@ -5,17 +5,19 @@ import {
   getTripBudget,
   saveTripBudget,
 } from '../controllers/budgetController.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
-router.get('/', getTrips);
-router.post('/', createTrip);
+// Protected routes: require authenticated active user (student or admin)
+router.get('/', requireAuth, requireRole('student', 'admin'), getTrips);
+router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
 
 // Budget & Expense Calculator (Member 4 - F13)
-router.post('/budget/calculate', calculateBudget);
-router.get('/:tripId/budget', getTripBudget);
-router.put('/:tripId/budget', saveTripBudget);
+router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
+router.get('/:tripId/budget', requireAuth, requireRole('student', 'admin'), getTripBudget);
+router.put('/:tripId/budget', requireAuth, requireRole('student', 'admin'), saveTripBudget);
 
-router.get('/:tripId', getTripById);
+router.get('/:tripId', requireAuth, requireRole('student', 'admin'), getTripById);
 
 export default router;
