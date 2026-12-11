@@ -631,7 +631,7 @@ textarea:focus-visible {
   background-color: #D9D9D9;
 }
 
-/* Auth, Profile, and Handoff Panels */
+/* Auth and Profile Panels */
 .auth-card {
   max-width: 640px;
 }
@@ -680,12 +680,266 @@ textarea:focus-visible {
   font-size: 14px;
 }
 
-.handoff-header {
-  margin-bottom: 16px;
-}
-
 .uni-list {
   margin: 14px 0 0;
   padding-left: 18px;
   font-size: 14px;
+}
+
+/* Trip Details & Availability (Member 1 - F2) */
+.back-link {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: #686363;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.details-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.details-title-row .page-title {
+  margin-bottom: 0;
+}
+
+.status-badge--closed,
+.status-badge--plain {
+  background-color: #FFFFFF;
+}
+
+.status-badge--cancelled {
+  background-color: #FFF5F5;
+  border-color: #C62828;
+  color: #B71C1C;
+}
+
+.details-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.details-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.details-card {
+  background-color: #F3F0F0;
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+
+.details-card__title {
+  font-size: 20px;
+  font-weight: 400;
+  margin: 0 0 12px;
+}
+
+.details-subtitle {
+  font-size: 16px;
+  font-weight: 400;
+  margin: 0 0 6px;
+}
+
+.details-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.details-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #777272;
+}
+
+.details-hero {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.details-hero img,
+.details-hero__placeholder {
+  width: 240px;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 14px;
+  background-color: #DCE8F2;
+}
+
+.details-facts,
+.summary-stats {
+  margin: 0;
+  display: grid;
+  gap: 10px 20px;
+}
+
+.details-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.details-facts dt,
+.summary-stats dt {
+  font-size: 13px;
+  color: #999999;
+}
+
+.details-facts dd,
+.summary-stats dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
+.host-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.host-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.host-avatar--initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0088FF;
+  color: #FFFFFF;
+  font-size: 24px;
+}
+
+.host-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.details-rules {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.details-side {
+  position: sticky;
+  top: 20px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.summary-price strong {
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.summary-price span {
+  font-size: 13px;
+  color: #999999;
+}
+
+.link-btn {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 14px;
+  color: #0088FF;
+  cursor: pointer;
+}
+
+.breakdown-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  background-color: #FFFFFF;
+  border: 1px solid #CCCCCC;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.breakdown-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.breakdown-list__total {
+  border-top: 1px solid #EEEEEE;
+  margin-top: 4px;
+  padding-top: 8px !important;
+}
+
+.summary-stats {
+  margin-top: 16px;
+}
+
+.occupancy-bar {
+  margin-top: 16px;
+  height: 10px;
+  background-color: #FFFFFF;
+  border: 1px solid #CCCCCC;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.occupancy-bar__fill {
+  height: 100%;
+  background-color: #4DF0F6;
+}
+
+.details-action {
+  width: 100%;
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .details-layout,
+  .details-hero,
+  .details-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .details-hero img,
+  .details-hero__placeholder {
+    width: 100%;
+  }
+
+  .details-side {
+    position: static;
+  }
 }
