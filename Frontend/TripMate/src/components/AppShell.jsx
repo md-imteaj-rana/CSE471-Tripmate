@@ -1,0 +1,120 @@
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/authHelpers';
+
+export default function AppShell({
+  children,
+  sidebarContent = null,
+  headerLeft = null,
+  showCreatePlus = false,
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuth();
+
+  const isHome = location.pathname === '/';
+
+  async function handleLogout() {
+    await logout();
+    navigate('/login');
+  }
+
+  return (
+    <div className="app-shell">
+      {/* Left Grey Sidebar with Blue TN Logo (+ optional Homepage FILTER strip) */}
+      <aside className="sidebar">
+        <button
+          type="button"
+          className="tn-logo"
+          aria-label="TripMate Home"
+          onClick={() => navigate('/')}
+        >
+          <span>TN</span>
+        </button>
+
+        {sidebarContent}
+      </aside>
+
+      {/* White Rounded Main Panel */}
+      <main className="main-panel">
+        <header className={`top-nav ${headerLeft ? 'top-nav--with-search' : ''}`}>
+          {headerLeft && <div className="top-nav__left">{headerLeft}</div>}
+
+          <div className="top-nav__actions">
+            {!isHome && (
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => navigate('/')}
+              >
+                Home
+              </button>
+            )}
+
+            {showCreatePlus && (
+              <button
+                type="button"
+                className="nav-btn nav-btn--icon"
+                title="Host a Trip"
+                aria-label="Host a Trip"
+                onClick={() => navigate('/host-trip')}
+              >
+                +
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="nav-btn nav-btn--icon"
+              aria-label="Notifications (Module 3)"
+              title="Notifications will be enabled in Module 3"
+              disabled
+            >
+              🔔
+            </button>
+
+            <button
+              type="button"
+              className="nav-btn"
+              title="My Trips will be enabled in Module 2"
+              disabled
+            >
+              My Trips
+            </button>
+
+            <button
+              type="button"
+              className="nav-btn"
+              title="Chats will be enabled in Module 3"
+              disabled
+            >
+              Chats
+            </button>
+
+            <button
+              type="button"
+              className={`nav-btn ${location.pathname === '/profile' ? 'nav-btn--active' : ''}`}
+              onClick={() => navigate('/profile')}
+            >
+              Profile
+            </button>
+
+            {user?.role && (
+              <span
+                className={`role-pill ${user.role === 'admin' ? 'role-pill--admin' : ''}`}
+                title={`Signed in as ${user.role}`}
+              >
+                {user.role}
+              </span>
+            )}
+
+            <button type="button" className="nav-btn" onClick={handleLogout}>
+              Logout
+            </button>
+          </div>
+        </header>
+
+        {children}
+      </main>
+    </div>
+  );
+}
