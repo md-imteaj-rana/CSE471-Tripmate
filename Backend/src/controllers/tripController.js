@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
 import '../models/User.js';
 import '../models/University.js';
-import { buildBudget } from '../utils/budgetCalculator.js';
+import { buildBudget, getBreakdown } from '../utils/budgetCalculator.js';
 import { emitTripsChanged } from '../config/socket.js';
 
 function escapeRegex(value) {
@@ -83,12 +83,28 @@ function computeAvailability(trip, acceptedCount) {
   deadlineEnd.setHours(23, 59, 59, 999);
 
   let availabilityStatus = 'Open';
+  let availabilityReason = '';
   if (trip.status === 'cancelled') {
     availabilityStatus = 'Cancelled';
-  } else if (trip.status !== 'upcoming' || trip.registrationOpen === false || now > deadlineEnd) {
+    availabilityReason = 'The host has cancelled this trip.';
+  } else if (trip.status === 'draft') {
     availabilityStatus = 'Closed';
+    availabilityReason = 'This trip has not been published yet.';
+  } else if (trip.status === 'ongoing') {
+    availabilityStatus = 'Closed';
+    availabilityReason = 'This trip has already started.';
+  } else if (trip.status === 'completed') {
+    availabilityStatus = 'Closed';
+    availabilityReason = 'This trip has already been completed.';
+  } else if (trip.registrationOpen === false) {
+    availabilityStatus = 'Closed';
+    availabilityReason = 'The host has closed registration for this trip.';
+  } else if (now > deadlineEnd) {
+    availabilityStatus = 'Closed';
+    availabilityReason = 'The registration deadline has passed.';
   } else if (remainingSeats <= 0) {
     availabilityStatus = 'Full';
+    availabilityReason = 'All seats on this trip have been taken.';
   }
 
   return {
@@ -96,6 +112,7 @@ function computeAvailability(trip, acceptedCount) {
     remainingSeats,
     isFull: remainingSeats <= 0,
     availabilityStatus,
+    availabilityReason,
   };
 }
 
@@ -388,7 +405,7 @@ export async function getTrips(req, res, next) {
   }
 }
 
-// GET /api/trips/:tripId — Retrieve public trip summary by ID
+// GET /api/trips/:tripId — Public trip details and availability (Member 1 - F2)
 export async function getTripById(req, res, next) {
   try {
     const { tripId } = req.params;
@@ -419,7 +436,12 @@ export async function getTripById(req, res, next) {
 
     res.status(200).json({
       success: true,
-      data: formatted,
+      data: {
+        ...formatted,
+        cancellationReason: trip.status === 'cancelled' ? trip.get('cancellationReason') || '' : '',
+        budgetBreakdown: getBreakdown(formatted.budget, formatted.maxParticipants),
+        viewerIsHost: Boolean(isHost),
+      },
     });
   } catch (error) {
     next(error);
