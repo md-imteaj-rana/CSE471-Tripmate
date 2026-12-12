@@ -66,6 +66,17 @@ const tripSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Member 2 (F6: Trip Management) — kept separate from lifecycle status
+    registrationClosedAt: {
+      type: Date,
+      default: null,
+    },
+    cancellationReason: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 500,
+    },
     rules: {
       type: [String],
       default: [],

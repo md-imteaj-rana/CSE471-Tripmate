@@ -1,5 +1,14 @@
 import { Router } from 'express';
-import { createTrip, getTripById, getTrips } from '../controllers/tripController.js';
+import {
+  cancelTrip,
+  createTrip,
+  getTripById,
+  getTrips,
+  publishTrip,
+  toggleTripRegistration,
+  updateTrip,
+  updateTripStatus,
+} from '../controllers/tripController.js';
 import {
   calculateBudget,
   getTripBudget,
@@ -17,6 +26,18 @@ router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
 router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
 router.get('/:tripId/budget', requireAuth, requireRole('student', 'admin'), getTripBudget);
 router.put('/:tripId/budget', requireAuth, requireRole('student', 'admin'), saveTripBudget);
+
+// Trip Management (Member 2 - F6) — Host-only lifecycle & edit actions
+router.put('/:tripId', requireAuth, requireRole('student', 'admin'), updateTrip);
+router.patch('/:tripId/publish', requireAuth, requireRole('student', 'admin'), publishTrip);
+router.patch(
+  '/:tripId/registration',
+  requireAuth,
+  requireRole('student', 'admin'),
+  toggleTripRegistration
+);
+router.patch('/:tripId/status', requireAuth, requireRole('student', 'admin'), updateTripStatus);
+router.patch('/:tripId/cancel', requireAuth, requireRole('student', 'admin'), cancelTrip);
 
 router.get('/:tripId', requireAuth, requireRole('student', 'admin'), getTripById);
 

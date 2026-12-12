@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getTrips } from '../api/tripApi';
 import AppShell from '../components/AppShell';
 import HostTripForm from '../components/HostTripForm';
+import ManageTripPanel from '../components/ManageTripPanel';
 import TripBudgetPanel from '../components/TripBudgetPanel';
 import Loading from '../components/Loading';
 import { useTripsRealtime } from '../hooks/useTripsRealtime';
@@ -18,6 +20,7 @@ export default function HostTripPage() {
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [openBudgetId, setOpenBudgetId] = useState(null);
+  const [openManageId, setOpenManageId] = useState(null);
 
   const refresh = useCallback(() => {
     setError('');
@@ -48,6 +51,10 @@ export default function HostTripPage() {
   function handleTripCreated(newTrip) {
     setTrips((prev) => [newTrip, ...prev.filter((t) => t._id !== newTrip._id)]);
     refresh();
+  }
+
+  function handleTripUpdated(updatedTrip) {
+    setTrips((prev) => prev.map((t) => (t._id === updatedTrip._id ? updatedTrip : t)));
   }
 
   function handleBudgetSaved(tripId, budget) {
@@ -92,6 +99,11 @@ export default function HostTripPage() {
                 <span>Destination : {trip.destination?.name}</span>
                 <span>Start Date : {formatDate(trip.startAt)}</span>
                 <span>Return Date : {formatDate(trip.endAt)}</span>
+                {trip.status === 'cancelled' && trip.cancellationReason && (
+                  <span className="trip-card__cancel-note">
+                    Cancelled: {trip.cancellationReason}
+                  </span>
+                )}
               </div>
 
               <div className="trip-card__info">
@@ -106,15 +118,33 @@ export default function HostTripPage() {
                 </span>
               </div>
 
-              <span
-                className={`status-badge ${
-                  trip.status === 'draft' ? 'status-badge--draft' : ''
-                }`}
-              >
-                {trip.status}
-              </span>
+              <div className="trip-card__status-col">
+                <span className={`status-badge status-badge--${trip.status}`}>
+                  {trip.status}
+                </span>
+                {trip.status === 'upcoming' && (
+                  <span
+                    className={`status-badge ${
+                      trip.registrationOpen ? 'status-badge--plain' : 'status-badge--closed'
+                    }`}
+                  >
+                    {trip.registrationOpen ? 'Reg: Open' : 'Reg: Closed'}
+                  </span>
+                )}
+              </div>
 
-              <div style={{ gridColumn: '1 / -1' }}>
+              <div className="trip-card__host-actions">
+                <button
+                  type="button"
+                  className={`nav-btn ${openManageId === trip._id ? 'nav-btn--active' : ''}`}
+                  aria-expanded={openManageId === trip._id}
+                  onClick={() =>
+                    setOpenManageId(openManageId === trip._id ? null : trip._id)
+                  }
+                >
+                  {openManageId === trip._id ? 'Hide Manage' : 'Manage Trip'}
+                </button>
+
                 <button
                   type="button"
                   className="nav-btn"
@@ -123,7 +153,19 @@ export default function HostTripPage() {
                 >
                   {openBudgetId === trip._id ? 'Hide Budget' : 'Budget & Expenses'}
                 </button>
+
+                <Link to={`/trips/${trip._id}`} className="nav-btn">
+                  View Trip
+                </Link>
               </div>
+
+              {openManageId === trip._id && (
+                <ManageTripPanel
+                  key={`${trip._id}-${trip.updatedAt}`}
+                  trip={trip}
+                  onTripUpdated={handleTripUpdated}
+                />
+              )}
 
               {openBudgetId === trip._id && (
                 <TripBudgetPanel trip={trip} onBudgetSaved={handleBudgetSaved} />
