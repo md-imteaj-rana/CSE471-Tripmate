@@ -6,7 +6,7 @@ import HostTripPage from './pages/HostTripPage';
 import LoginPage from './pages/LoginPage';
 import ProfilePage from './pages/ProfilePage';
 import SignupPage from './pages/SignupPage';
-import TripDetailsPage from './pages/TripDetailsPage';
+import TripHandoffPage from './pages/TripHandoffPage';
 
 export default function App() {
   return (
@@ -38,7 +38,7 @@ export default function App() {
             path="/trips/:tripId"
             element={
               <ProtectedRoute allowedRoles={['student', 'admin']}>
-                <TripDetailsPage />
+                <TripHandoffPage />
               </ProtectedRoute>
             }
           />
