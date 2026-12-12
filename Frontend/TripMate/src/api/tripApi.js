@@ -170,3 +170,45 @@ export async function saveTripBudget(tripId, budget) {
   }
   return result.data;
 }
+
+// ---- Trip Join Requests (Member 3 - F9) ----
+
+export async function requestToJoin(tripId) {
+  const response = await fetch('/api/join-requests', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ tripId }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to send join request.');
+  }
+  return result;
+}
+
+export async function getMyJoinRequests(tripId) {
+  const query = tripId ? `?tripId=${encodeURIComponent(tripId)}` : '';
+  const response = await fetch(`/api/join-requests/mine${query}`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to load your join requests.');
+  }
+  return result.data || [];
+}
+
+export async function withdrawJoinRequest(requestId) {
+  const response = await fetch(`/api/join-requests/${requestId}/withdraw`, {
+    method: 'PATCH',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to withdraw request.');
+  }
+  return result;
+}
