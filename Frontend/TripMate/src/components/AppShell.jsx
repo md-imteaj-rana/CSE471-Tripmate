@@ -81,6 +81,16 @@ export default function AppShell({
               My Trips
             </button>
 
+            {user?.role === 'student' && (
+              <button
+                type="button"
+                className={`nav-btn ${location.pathname === '/my-requests' ? 'nav-btn--active' : ''}`}
+                onClick={() => navigate('/my-requests')}
+              >
+                My Requests
+              </button>
+            )}
+
             <button
               type="button"
               className="nav-btn"

@@ -4,6 +4,7 @@ import AuthProvider from './context/AuthContext';
 import HomePage from './pages/HomePage';
 import HostTripPage from './pages/HostTripPage';
 import LoginPage from './pages/LoginPage';
+import MyRequestsPage from './pages/MyRequestsPage';
 import ProfilePage from './pages/ProfilePage';
 import SignupPage from './pages/SignupPage';
 import TripHandoffPage from './pages/TripHandoffPage';
@@ -39,6 +40,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'admin']}>
                 <TripHandoffPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-requests"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <MyRequestsPage />
               </ProtectedRoute>
             }
           />
