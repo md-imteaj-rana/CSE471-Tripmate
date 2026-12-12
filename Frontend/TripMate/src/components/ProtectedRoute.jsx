@@ -1,4 +1,6 @@
+import { Fragment } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import Loading from './Loading';
 import { useAuth } from '../context/authHelpers';
 import AppShell from './AppShell';
 
@@ -15,7 +17,8 @@ export default function ProtectedRoute({ children, allowedRoles }) {
           </div>
         </aside>
         <main className="main-panel">
-          <p>Checking session...</p>
+          <title>Checking Session | TripMate</title>
+          <Loading>Checking session…</Loading>
         </main>
       </div>
     );
@@ -30,6 +33,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
           </div>
         </aside>
         <main className="main-panel">
+          <title>Session Error | TripMate</title>
           <div className="alert alert--error" role="alert">
             {authError}
           </div>
@@ -48,6 +52,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return (
       <AppShell>
+        <title>Access Denied | TripMate</title>
         <h1 className="page-title">Access Denied</h1>
         <div className="alert alert--error" role="alert">
           Your role ({user.role}) does not have permission to view this page.
@@ -56,5 +61,5 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     );
   }
 
-  return children;
+  return <Fragment key={user._id}>{children}</Fragment>;
 }

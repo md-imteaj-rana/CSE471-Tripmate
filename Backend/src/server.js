@@ -4,27 +4,34 @@ import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { emitTripsChanged, initSocket } from './config/socket.js';
 import Trip from './models/Trip.js';
+import TripParticipant from './models/TripParticipant.js';
 import { ensureDefaultUniversities } from './utils/ensureDefaultUniversities.js';
 
 const PORT = process.env.PORT || 5001;
 
 let server;
-let tripChangeStream;
+const changeStreams = [];
 
-function startTripChangeStream() {
+function watchTripChanges(model) {
   try {
-    tripChangeStream = Trip.watch([], { fullDocument: 'updateLookup' });
-    tripChangeStream.on('change', (change) => {
+    const stream = model.watch();
+    changeStreams.push(stream);
+    stream.on('change', (change) => {
+      if (model === TripParticipant) {
+        // Refresh through authenticated endpoints without broadcasting request or user IDs.
+        emitTripsChanged({ action: 'participation-changed' });
+        return;
+      }
       emitTripsChanged({
         action: change.operationType || 'changed',
         tripId: change.documentKey?._id ? String(change.documentKey._id) : undefined,
       });
     });
-    tripChangeStream.on('error', (err) => {
-      console.warn('MongoDB Trip change stream paused:', err.message);
+    stream.on('error', (err) => {
+      console.warn(`MongoDB ${model.modelName} change stream paused:`, err.message);
     });
   } catch (err) {
-    console.warn('MongoDB Trip change stream unavailable:', err.message);
+    console.warn(`MongoDB ${model.modelName} change stream unavailable:`, err.message);
   }
 }
 
@@ -35,7 +42,8 @@ async function startServer() {
 
     server = http.createServer(app);
     initSocket(server);
-    startTripChangeStream();
+    watchTripChanges(Trip);
+    watchTripChanges(TripParticipant);
 
     server.listen(PORT, () => {
       console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
@@ -48,9 +56,7 @@ async function startServer() {
 
 async function shutdown(signal) {
   console.log(`${signal} received. Shutting down gracefully...`);
-  if (tripChangeStream) {
-    await tripChangeStream.close().catch(() => {});
-  }
+  await Promise.allSettled(changeStreams.map((stream) => stream.close()));
   if (server) {
     server.close(async () => {
       await disconnectDB();

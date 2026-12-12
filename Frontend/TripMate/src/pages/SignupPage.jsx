@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getUniversities } from '../api/tripApi';
+import Loading from '../components/Loading';
+import { useRemoteData } from '../hooks/useRemoteData';
 import { formatAuthError, useAuth } from '../context/authHelpers';
 
 export default function SignupPage() {
@@ -12,15 +14,9 @@ export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
   const [password, setPassword] = useState('');
-  const [universities, setUniversities] = useState([]);
+  const { data: universities = [], loading, error: listError, refresh } = useRemoteData(getUniversities);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    getUniversities()
-      .then((list) => setUniversities(list))
-      .catch(() => {});
-  }, []);
 
   const matchedUniversity = useMemo(() => {
     const domain = email.split('@')[1]?.trim().toLowerCase();
@@ -72,6 +68,7 @@ export default function SignupPage() {
 
   return (
     <div className="app-shell">
+      <title>Sign Up | TripMate</title>
       <aside className="sidebar">
         <div className="tn-logo" aria-label="TripMate">
           <span>TN</span>
@@ -91,6 +88,7 @@ export default function SignupPage() {
             Anyone with a valid email address can create an account. University affiliation is matched automatically when available.
           </p>
 
+          {authLoading && <Loading>Checking session…</Loading>}
           {error && (
             <div className="alert alert--error" role="alert">
               {error}
@@ -114,13 +112,13 @@ export default function SignupPage() {
             </div>
 
             <div className="pill-row">
-              <label htmlFor="signup-username">Username :</label>
+              <label htmlFor="signup-username">Username (optional)</label>
               <div className="pill-input-wrap">
                 <input
                   id="signup-username"
                   type="text"
                   className="pill-input"
-                  placeholder="Optional (auto-generated if blank)"
+                  placeholder="e.g. ary_rahman"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                 />
@@ -144,7 +142,14 @@ export default function SignupPage() {
               </div>
             </div>
 
-            {email.includes('@') && (
+            {loading && <Loading>Loading universities…</Loading>}
+            {listError && (
+              <div className="alert alert--error home-alert" role="alert">
+                {listError}
+                <button className="nav-btn" type="button" onClick={refresh}>Retry</button>
+              </div>
+            )}
+            {!loading && !listError && email.includes('@') && (
               <p className="auth-helper">
                 {matchedUniversity
                   ? `Matched university: ${matchedUniversity.name} (${matchedUniversity.shortName})`
@@ -199,8 +204,8 @@ export default function SignupPage() {
               <Link to="/login" className="nav-btn auth-link-btn">
                 Already have an account?
               </Link>
-              <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? 'Creating Account...' : 'Sign Up'}
+              <button type="submit" className="btn-primary" disabled={submitting || authLoading}>
+                {submitting ? <Loading>Creating account…</Loading> : 'Sign Up'}
               </button>
             </div>
           </form>

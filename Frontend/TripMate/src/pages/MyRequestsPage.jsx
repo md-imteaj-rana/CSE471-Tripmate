@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getMyJoinRequests, withdrawJoinRequest } from '../api/tripApi';
 import AppShell from '../components/AppShell';
-import { useTripsRealtime } from '../hooks/useTripsRealtime';
+import Loading from '../components/Loading';
+import { useLiveTrips } from '../hooks/useRemoteData';
 
 const STATUS_FILTERS = ['all', 'pending', 'accepted', 'rejected', 'withdrawn'];
 
@@ -15,55 +16,24 @@ function formatDate(dateStr) {
 
 export default function MyRequestsPage() {
   const navigate = useNavigate();
-  const [requests, setRequests] = useState([]);
+  const { data: requests = [], loading, error, refresh } = useLiveTrips(getMyJoinRequests);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
-
-  const loadRequests = useCallback(async () => {
-    try {
-      const data = await getMyJoinRequests();
-      setRequests(data);
-      setError('');
-    } catch (err) {
-      setError(err.message);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getMyJoinRequests()
-      .then((data) => {
-        if (!cancelled) setRequests(data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useTripsRealtime(loadRequests);
 
   async function handleWithdraw(requestId) {
     setBusyId(requestId);
     setNotice('');
+    setActionError('');
     try {
       const result = await withdrawJoinRequest(requestId);
-      setRequests((prev) => prev.map((r) => (r._id === requestId ? result.data : r)));
       setNotice(result.message);
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setBusyId(null);
+      refresh();
     }
   }
 
@@ -72,6 +42,7 @@ export default function MyRequestsPage() {
 
   return (
     <AppShell>
+      <title>My Join Requests | TripMate</title>
       <h1 className="page-title">My Join Requests</h1>
 
       <div className="request-filters" role="group" aria-label="Filter by status">
@@ -94,16 +65,18 @@ export default function MyRequestsPage() {
         </div>
       )}
 
+      {actionError && <div className="alert alert--error" role="alert">{actionError}</div>}
+
       {error && (
         <div className="alert alert--error home-alert" role="alert">
           <span>{error}</span>
-          <button type="button" className="nav-btn" onClick={loadRequests}>
+          <button type="button" className="nav-btn" onClick={refresh}>
             Retry
           </button>
         </div>
       )}
 
-      {loading && <p className="home-state-msg">Loading your requests...</p>}
+      {loading && <Loading>{requests.length ? 'Updating your requests…' : 'Loading your requests…'}</Loading>}
 
       {!loading && !error && visible.length === 0 && (
         <div className="empty-state">
@@ -118,7 +91,7 @@ export default function MyRequestsPage() {
         </div>
       )}
 
-      {!loading && visible.length > 0 && (
+      {visible.length > 0 && (
         <section className="trip-list" aria-label="My join requests">
           {visible.map((request) => {
             const trip = request.trip;
@@ -171,10 +144,10 @@ export default function MyRequestsPage() {
                     <button
                       type="button"
                       className="nav-btn"
-                      disabled={busyId === request._id}
+                      disabled={Boolean(busyId) || loading}
                       onClick={() => handleWithdraw(request._id)}
                     >
-                      {busyId === request._id ? 'Withdrawing...' : 'Withdraw'}
+                      {busyId === request._id ? <Loading>Withdrawing…</Loading> : 'Withdraw'}
                     </button>
                   )}
                 </div>

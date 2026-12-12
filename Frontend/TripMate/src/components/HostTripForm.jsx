@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createTrip } from '../api/tripApi';
 import { toApiBudget, validateItems } from '../utils/budget';
 import BudgetEditor from './BudgetEditor';
+import Loading from './Loading';
 
 const DESTINATIONS = [
   "Cox's Bazar",
@@ -34,7 +35,7 @@ const INITIAL_FORM = {
 export default function HostTripForm({ onTripCreated }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [customPlace, setCustomPlace] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [budgetCurrency, setBudgetCurrency] = useState('BDT');
@@ -97,7 +98,7 @@ export default function HostTripForm({ onTripCreated }) {
       return;
     }
 
-    setLoading(true);
+    setSaving(status);
     try {
       const rulesArray = form.rulesText
         .split('\n')
@@ -139,7 +140,7 @@ export default function HostTripForm({ onTripCreated }) {
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setSaving(null);
     }
   }
 
@@ -457,14 +458,14 @@ export default function HostTripForm({ onTripCreated }) {
         <button
           type="button"
           className="nav-btn"
-          disabled={loading}
+          disabled={Boolean(saving)}
           onClick={() => submitTrip('draft')}
         >
-          Save Draft
+          {saving === 'draft' ? <Loading>Saving draft…</Loading> : 'Save Draft'}
         </button>
 
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Saving...' : 'POST'}
+        <button type="submit" className="btn-primary" disabled={Boolean(saving)}>
+          {saving === 'upcoming' ? <Loading>Posting…</Loading> : 'POST'}
         </button>
       </div>
     </form>

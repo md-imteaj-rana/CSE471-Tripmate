@@ -1,0 +1,270 @@
+.trip-details {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.trip-back,
+.trip-details summary {
+  color: #4a4646;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+
+.trip-back {
+  display: inline-block;
+  margin-bottom: 6px;
+}
+
+.trip-heading,
+.trip-host {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.trip-details > .trip-heading {
+  margin-bottom: 18px;
+}
+
+.trip-heading .page-title,
+.detail-card :is(p, dl, dd, ol) {
+  margin: 0;
+}
+
+.trip-heading .status-badge {
+  color: #4a4646;
+}
+
+.trip-heading .status-badge--closed,
+.trip-heading .status-badge--cancelled {
+  background: #d9d9d9;
+}
+
+.trip-details-grid,
+.trip-sections,
+.trip-overview,
+.trip-facts {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.trip-details-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  align-items: start;
+}
+
+.detail-card {
+  background: #f3f0f0;
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.detail-card h2 {
+  margin: 0 0 14px;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.trip-overview {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+}
+
+.trip-cover,
+.trip-avatar {
+  object-fit: cover;
+  background: #d9d9d9;
+  display: grid;
+  place-items: center;
+}
+
+.trip-cover {
+  border-radius: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 205px;
+  max-height: 300px;
+}
+
+.trip-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.trip-facts dt {
+  font-size: 14px;
+}
+
+.trip-facts dd {
+  color: #4a4646;
+}
+
+.trip-category {
+  text-transform: capitalize;
+}
+
+.trip-host {
+  align-items: flex-start;
+}
+
+.trip-avatar {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  font-size: 24px;
+}
+
+.trip-host > :last-child {
+  flex: 1 1 180px;
+}
+
+.trip-host p,
+.trip-host summary,
+.trip-day p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.trip-description,
+.trip-unavailable p {
+  white-space: pre-line;
+}
+
+.trip-day {
+  padding: 12px 14px;
+  background: white;
+  border-radius: 14px;
+}
+
+.trip-day + .trip-day,
+.trip-facts + .join-note {
+  margin-top: 12px;
+}
+
+.detail-card ol {
+  padding-left: 22px;
+}
+
+.trip-summary {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.trip-summary > p strong {
+  font-size: 21px;
+  color: #4a4646;
+}
+
+.trip-summary .trip-stats {
+  margin: 14px 0;
+}
+
+.trip-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.trip-stats dd {
+  text-align: right;
+  color: #4a4646;
+}
+
+.trip-summary progress {
+  display: block;
+  width: 100%;
+  height: 14px;
+  accent-color: #0088ff;
+}
+
+.trip-costs {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.trip-costs[open] {
+  border-bottom: 1px solid #ccc;
+}
+
+.trip-costs dd {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
+.trip-summary .join-box {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.trip-summary .btn-primary {
+  padding-inline: 16px;
+  font-size: 16px;
+}
+
+.trip-summary .btn-primary:disabled,
+.trip-summary .join-note {
+  color: #686363;
+}
+
+.trip-summary .join-link {
+  color: #005ea8;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.trip-unavailable {
+  margin-top: 14px;
+}
+
+.trip-unavailable a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+@media (max-width: 1150px) {
+  .trip-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-summary {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .trip-summary .join-box {
+    max-width: 340px;
+  }
+}
+
+@media (max-width: 650px) {
+  .trip-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-cover {
+    height: 185px;
+    min-height: 0;
+  }
+
+  .detail-card {
+    padding: 16px;
+  }
+
+  .trip-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  }
+}
+

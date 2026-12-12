@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import Loading from '../components/Loading';
 import { formatAuthError, useAuth } from '../context/authHelpers';
 
 export default function LoginPage() {
@@ -39,6 +40,7 @@ export default function LoginPage() {
 
   return (
     <div className="app-shell">
+      <title>Log In | TripMate</title>
       <aside className="sidebar">
         <div className="tn-logo" aria-label="TripMate">
           <span>TN</span>
@@ -58,6 +60,7 @@ export default function LoginPage() {
             Sign in with your account to browse and filter inter-university student trips.
           </p>
 
+          {authLoading && <Loading>Checking session…</Loading>}
           {error && (
             <div className="alert alert--error" role="alert">
               {error}
@@ -101,8 +104,8 @@ export default function LoginPage() {
               <Link to="/signup" className="nav-btn auth-link-btn">
                 Create Account
               </Link>
-              <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? 'Signing In...' : 'Log In'}
+              <button type="submit" className="btn-primary" disabled={submitting || authLoading}>
+                {submitting ? <Loading>Signing in…</Loading> : 'Log In'}
               </button>
             </div>
           </form>

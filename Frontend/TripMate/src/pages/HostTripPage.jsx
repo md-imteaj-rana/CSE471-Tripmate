@@ -3,6 +3,7 @@ import { getTrips } from '../api/tripApi';
 import AppShell from '../components/AppShell';
 import HostTripForm from '../components/HostTripForm';
 import TripBudgetPanel from '../components/TripBudgetPanel';
+import Loading from '../components/Loading';
 import { useTripsRealtime } from '../hooks/useTripsRealtime';
 import { formatMoney } from '../utils/budget';
 
@@ -13,47 +14,40 @@ function formatDate(dateStr) {
 
 export default function HostTripPage() {
   const [trips, setTrips] = useState([]);
-  const [loadingTrips, setLoadingTrips] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   const [openBudgetId, setOpenBudgetId] = useState(null);
 
-  const loadMyTrips = useCallback(async () => {
-    setLoadError('');
-    try {
-      const data = await getTrips({ mine: 'true' });
-      setTrips(data);
-    } catch (err) {
-      setLoadError(err.message);
-    } finally {
-      setLoadingTrips(false);
-    }
+  const refresh = useCallback(() => {
+    setError('');
+    setLoading(true);
+    setRevision((value) => value + 1);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     getTrips({ mine: 'true' })
       .then((data) => {
-        if (!cancelled) {
-          setTrips(data);
-          setLoadError('');
-        }
+        if (!cancelled) setTrips(data);
       })
       .catch((err) => {
-        if (!cancelled) setLoadError(err.message);
+        if (!cancelled) setError(err.message);
       })
       .finally(() => {
-        if (!cancelled) setLoadingTrips(false);
+        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [revision]);
 
-  useTripsRealtime(loadMyTrips);
+  useTripsRealtime(refresh);
 
   function handleTripCreated(newTrip) {
     setTrips((prev) => [newTrip, ...prev.filter((t) => t._id !== newTrip._id)]);
+    refresh();
   }
 
   function handleBudgetSaved(tripId, budget) {
@@ -62,19 +56,25 @@ export default function HostTripPage() {
 
   return (
     <AppShell>
+      <title>Host a Trip | TripMate</title>
       <h1 className="page-title">Let&apos;s plan a trip!</h1>
 
       <HostTripForm onTripCreated={handleTripCreated} />
 
       <section aria-labelledby="saved-trips-heading">
         <h2 id="saved-trips-heading" className="section-title">
-          My Hosted Trips in MongoDB ({trips.length})
+          My Hosted Trips ({trips.length})
         </h2>
 
-        {loadingTrips && <p>Loading trips...</p>}
-        {loadError && <div className="alert alert--error">{loadError}</div>}
+        {loading && <Loading>Loading hosted trips…</Loading>}
+        {error && (
+          <div className="alert alert--error home-alert" role="alert">
+            {error}
+            <button type="button" className="nav-btn" onClick={refresh}>Retry</button>
+          </div>
+        )}
 
-        {!loadingTrips && !loadError && trips.length === 0 && (
+        {!loading && !error && trips.length === 0 && (
           <p>No trips created yet. Fill the form above to save a draft or post a trip.</p>
         )}
 

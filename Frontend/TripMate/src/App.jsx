@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthProvider from './context/AuthContext';
 import HomePage from './pages/HomePage';
@@ -7,11 +8,20 @@ import LoginPage from './pages/LoginPage';
 import MyRequestsPage from './pages/MyRequestsPage';
 import ProfilePage from './pages/ProfilePage';
 import SignupPage from './pages/SignupPage';
-import TripHandoffPage from './pages/TripHandoffPage';
+import TripDetailsPage from './pages/TripDetailsPage';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -39,7 +49,7 @@ export default function App() {
             path="/trips/:tripId"
             element={
               <ProtectedRoute allowedRoles={['student', 'admin']}>
-                <TripHandoffPage />
+                <TripDetailsPage />
               </ProtectedRoute>
             }
           />

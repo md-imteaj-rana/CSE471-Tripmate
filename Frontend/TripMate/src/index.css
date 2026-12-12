@@ -6,6 +6,7 @@
 
 body {
   margin: 0;
+  overflow-wrap: anywhere;
   background-color: #E5E5E5;
   color: #686363;
   font-family: Georgia, serif;
@@ -17,10 +18,21 @@ input,
 select,
 textarea {
   font-family: Georgia, serif;
-  font-size: 15px;
+  font-size: 16px;
+  min-width: 0;
+  max-width: 100%;
   color: #686363;
 }
 
+button,
+.nav-btn,
+select,
+input:not([type="file"]) {
+  min-height: 44px;
+}
+
+a:focus-visible,
+summary:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -67,6 +79,8 @@ textarea:focus-visible {
 }
 
 .main-panel {
+  min-width: 0;
+  container-type: inline-size;
   background-color: #FFFFFF;
   border-radius: 20px;
   padding: 18px 34px 34px;
@@ -90,7 +104,8 @@ textarea:focus-visible {
 }
 
 .top-nav__left {
-  flex: 1 1 240px;
+  min-width: 0;
+  flex: 1 1 200px;
   max-width: 340px;
 }
 
@@ -125,7 +140,7 @@ textarea:focus-visible {
   border: 1px solid #666666;
   border-radius: 20px;
   padding: 6px 18px;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 16px;
   cursor: pointer;
 }
@@ -242,6 +257,7 @@ textarea:focus-visible {
 
 .pill-input-wrap {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -249,7 +265,7 @@ textarea:focus-visible {
 
 .pill-input {
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   background-color: #FFFFFF;
   border: 1px solid #666666;
   border-radius: 18px;
@@ -267,8 +283,8 @@ textarea:focus-visible {
 }
 
 .small-plus-btn {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 1px solid #666666;
   background-color: #FFFFFF;
@@ -278,6 +294,7 @@ textarea:focus-visible {
 
 /* Optional Details Card */
 .details-fieldset {
+  min-width: 0;
   background-color: #F3F0F0;
   border: 1px solid #CCCCCC;
   border-radius: 16px;
@@ -286,6 +303,7 @@ textarea:focus-visible {
 }
 
 .details-fieldset legend {
+  max-width: 100%;
   background-color: #FFFFFF;
   border: 1px solid #CCCCCC;
   border-radius: 12px;
@@ -416,52 +434,6 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .app-shell {
-    grid-template-columns: 1fr;
-    padding: 12px;
-  }
-
-  .main-panel {
-    padding: 16px;
-  }
-
-  .top-nav--with-search {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .top-nav__left {
-    max-width: none;
-  }
-
-  .two-col-grid,
-  .trip-card {
-    grid-template-columns: 1fr;
-  }
-
-  .pill-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .pill-row label {
-    flex: none;
-  }
-
-  .trip-card img,
-  .trip-card__placeholder {
-    width: 100%;
-    height: 160px;
-  }
-
-  .filter-strip {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-}
-
 /* Homepage Search Bar & Left Filter Strip (Member 1 - F1) */
 .search-bar {
   display: flex;
@@ -470,8 +442,8 @@ textarea:focus-visible {
   background-color: #F3F0F0;
   border: 1px solid #CCCCCC;
   border-radius: 20px;
-  padding: 4px 14px;
-  min-height: 38px;
+  padding: 0 14px;
+  min-height: 44px;
 }
 
 .search-bar__icon {
@@ -479,12 +451,17 @@ textarea:focus-visible {
   color: #999999;
 }
 
-.search-bar__input {
+.search-bar:focus-within {
+  outline: 2px solid #0088FF;
+}
+
+.search-bar .search-bar__input {
+  min-height: 44px;
   width: 100%;
   border: none;
   background: transparent;
   outline: none;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .search-bar__input::placeholder {
@@ -586,15 +563,44 @@ textarea:focus-visible {
 }
 
 .home-alert {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.home-state-msg {
-  font-size: 16px;
-  color: #686363;
+.loading {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  color: #4A4646;
+  font-size: 15px;
+}
+
+.loading::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #b5cbd9;
+  border-top-color: #0069b8;
+  border-radius: 50%;
+  animation: loading-spin .8s linear infinite;
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading::before { animation: none; }
+}
+
+:is(main, section, article) > .loading {
+  margin-block: 8px 16px;
 }
 
 .empty-state {
@@ -631,7 +637,7 @@ textarea:focus-visible {
   background-color: #D9D9D9;
 }
 
-/* Auth, Profile, and Handoff Panels */
+/* Auth and Profile Panels */
 .auth-card {
   max-width: 640px;
 }
@@ -642,6 +648,8 @@ textarea:focus-visible {
 }
 
 .auth-link-btn {
+  justify-content: center;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   text-decoration: none;
@@ -680,10 +688,6 @@ textarea:focus-visible {
   font-size: 14px;
 }
 
-.handoff-header {
-  margin-bottom: 16px;
-}
-
 .uni-list {
   margin: 14px 0 0;
   padding-left: 18px;
@@ -715,24 +719,27 @@ textarea:focus-visible {
   color: #0088FF;
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
+body:has(.modal[open]) {
+  overflow: hidden;
+}
+
+.modal::backdrop {
   background-color: rgba(0, 0, 0, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 50;
 }
 
 .modal {
-  width: 100%;
-  max-width: 440px;
-  background-color: #FFFFFF;
+  width: min(440px, 100% - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid #666666;
   border-radius: 18px;
-  padding: 24px 28px;
+  padding: 0;
+  color: inherit;
+}
+
+.modal-content {
+  padding: clamp(16px, 5vw, 26px);
 }
 
 .modal h2 {
@@ -765,6 +772,224 @@ textarea:focus-visible {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
+}
+
+/* Layout follows the space left inside the panel after the sidebar. */
+.filter-toggle,
+.create-label {
+  display: none;
+}
+
+.trip-card > *,
+.two-col-grid > *,
+.form-col,
+.pill-row,
+.profile-meta > *,
+.top-nav__actions {
+  min-width: 0;
+}
+
+.nav-btn,
+.btn-primary {
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .tn-logo {
+    width: 62px;
+    height: 48px;
+    font-size: 25px;
+  }
+
+  .main-panel {
+    padding: 16px;
+    min-height: calc(100dvh - 84px);
+  }
+
+  .filter-toggle {
+    display: block;
+  }
+
+  #trip-filters {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  #trip-filters:not(.filters-open),
+  .filter-strip__heading {
+    display: none;
+  }
+
+  .filter-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    align-items: start;
+  }
+
+  .filter-input,
+  .filter-pill,
+  .filter-reset-btn {
+    font-size: 16px;
+  }
+}
+
+@container (max-width: 980px) {
+  .nav-btn--planned {
+    display: none;
+  }
+
+  .two-col-grid .pill-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .two-col-grid .pill-row label {
+    flex: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .top-nav__left {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .top-nav__actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .top-nav__actions .nav-btn {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+
+  .create-label {
+    display: inline;
+  }
+
+  .trip-card {
+    grid-template-columns: minmax(110px, 30%) minmax(0, 1fr);
+    gap: 12px 18px;
+  }
+
+  .trip-card img,
+  .trip-card__placeholder {
+    width: 100%;
+    height: 140px;
+    grid-row: span 2;
+  }
+
+  .trip-card__action {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .trip-card > .status-badge {
+    justify-self: start;
+  }
+}
+
+@container (max-width: 620px) {
+  .two-col-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .role-pill {
+    display: none;
+  }
+
+  .top-nav__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .top-nav__actions > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .pill-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .pill-row label {
+    flex: none;
+  }
+
+  .details-fieldset,
+  .profile-card,
+  .dashed-box,
+  .trip-card,
+  .empty-state {
+    padding: 14px;
+  }
+}
+
+@container (max-width: 490px) {
+  .page-title {
+    font-size: 25px;
+  }
+
+  .trip-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-card img,
+  .trip-card__placeholder {
+    height: 160px;
+    grid-row: auto;
+  }
+
+  .request-filters > button,
+  .trip-card__action > button {
+    flex: 1 1 105px;
+    padding-inline: 8px;
+  }
+
+  .form-actions > *,
+  .trip-card__budget-actions > * {
+    flex: 1 1 100%;
+    padding-inline: 12px;
+  }
+
+  .top-nav__actions .nav-btn {
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+
+  .trip-form {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 390px) {
+  .modal-actions button {
+    width: 100%;
+    padding-inline: 8px;
+  }
 }
 
 .status-badge--pending {

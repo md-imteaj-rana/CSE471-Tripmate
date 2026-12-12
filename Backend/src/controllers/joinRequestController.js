@@ -81,10 +81,15 @@ export async function requestToJoin(req, res, next) {
 
     let request;
     if (existing) {
-      existing.status = 'pending';
-      existing.requestedAt = new Date();
-      existing.withdrawnAt = null;
-      request = await existing.save();
+      // Only one simultaneous resubmission may reactivate a withdrawn request.
+      request = await TripParticipant.findOneAndUpdate(
+        { _id: existing._id, userId: req.user._id, status: 'withdrawn' },
+        { status: 'pending', requestedAt: new Date(), withdrawnAt: null },
+        { returnDocument: 'after' }
+      );
+      if (!request) {
+        return res.status(409).json({ success: false, message: 'This request has already changed.' });
+      }
     } else {
       request = await TripParticipant.create({ tripId: trip._id, userId: req.user._id });
     }
@@ -109,6 +114,7 @@ export async function requestToJoin(req, res, next) {
 // GET /api/join-requests/mine — The logged-in student's own requests (?tripId= for one trip)
 export async function getMyRequests(req, res, next) {
   try {
+    res.set('Cache-Control', 'private, no-store');
     const filter = { userId: req.user._id };
 
     if (req.query.tripId) {

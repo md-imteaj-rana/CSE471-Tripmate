@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { getMyJoinRequests, requestToJoin, withdrawJoinRequest } from '../api/tripApi';
 import { useAuth } from '../context/authHelpers';
+import { useRemoteData } from '../hooks/useRemoteData';
+import Loading from './Loading';
 
 const CLOSED_LABELS = {
   Full: 'TRIP FULL',
@@ -9,10 +11,10 @@ const CLOSED_LABELS = {
   Cancelled: 'TRIP CANCELLED',
 };
 
-export default function JoinRequestButton({ trip }) {
+export default function JoinRequestButton({ trip, onRefresh }) {
   const { user } = useAuth();
-  const [request, setRequest] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const dialogRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -20,37 +22,24 @@ export default function JoinRequestButton({ trip }) {
 
   const isHost = Boolean(user && String(trip.hostId) === String(user._id));
 
+  const loadRequest = useCallback(() => getMyJoinRequests(trip._id), [trip._id]);
+  const { data, loading, error: lookupError, refresh } = useRemoteData(isHost ? null : loadRequest, trip);
+  const request = data?.[0];
+
   useEffect(() => {
-    if (isHost) return undefined;
-    let cancelled = false;
-
-    getMyJoinRequests(trip._id)
-      .then((data) => {
-        if (!cancelled) setRequest(data[0] || null);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [trip._id, isHost]);
+    if (confirmOpen) dialogRef.current?.showModal();
+  }, [confirmOpen]);
 
   async function handleConfirm() {
     setBusy(true);
     setError('');
     try {
       const result = await requestToJoin(trip._id);
-      setRequest(result.data);
-      setMessage(result.message);
-      setConfirmOpen(false);
+      navigate('/', { replace: true, state: { requestNotice: result.message } });
     } catch (err) {
       setError(err.message);
       setConfirmOpen(false);
+      onRefresh?.();
     } finally {
       setBusy(false);
     }
@@ -61,8 +50,8 @@ export default function JoinRequestButton({ trip }) {
     setError('');
     try {
       const result = await withdrawJoinRequest(request._id);
-      setRequest(result.data);
       setMessage(result.message);
+      refresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -74,8 +63,17 @@ export default function JoinRequestButton({ trip }) {
     return <p className="join-note">You are the host of this trip.</p>;
   }
 
-  if (loading) {
-    return <p className="join-note">Checking your request...</p>;
+  if (loading && !data && !busy) {
+    return <Loading>Checking your request…</Loading>;
+  }
+
+  if (lookupError && !busy) {
+    return (
+      <div className="alert alert--error" role="alert">
+        <p>{lookupError}</p>
+        <button className="nav-btn" type="button" onClick={refresh}>Retry</button>
+      </div>
+    );
   }
 
   const status = request?.status;
@@ -83,6 +81,7 @@ export default function JoinRequestButton({ trip }) {
 
   return (
     <div className="join-box">
+      {loading && !busy && <Loading>Updating request status…</Loading>}
       {error && (
         <div className="alert alert--error" role="alert">
           {error}
@@ -94,9 +93,9 @@ export default function JoinRequestButton({ trip }) {
           <button type="button" className="btn-primary" disabled>
             REQUEST SENT
           </button>
-          <p className="join-note">{message || 'Waiting for host approval.'}</p>
-          <button type="button" className="nav-btn" disabled={busy} onClick={handleWithdraw}>
-            {busy ? 'Withdrawing...' : 'Withdraw Request'}
+          <p className="join-note">Waiting for host approval.</p>
+          <button type="button" className="nav-btn" disabled={busy || loading} onClick={handleWithdraw}>
+            {busy ? <Loading>Withdrawing…</Loading> : 'Withdraw Request'}
           </button>
         </>
       )}
@@ -124,11 +123,16 @@ export default function JoinRequestButton({ trip }) {
           <button
             type="button"
             className="btn-primary"
-            disabled={!canRequest || busy}
+            disabled={!canRequest || busy || loading}
             onClick={() => setConfirmOpen(true)}
           >
             {canRequest ? 'REQUEST TO JOIN' : CLOSED_LABELS[trip.availabilityStatus] || 'NOT AVAILABLE'}
           </button>
+          {canRequest && (
+            <p className="join-note">
+              Your request goes to the host. Private trip details are shared only after acceptance.
+            </p>
+          )}
           {message && <p className="join-note">{message}</p>}
         </>
       )}
@@ -138,14 +142,19 @@ export default function JoinRequestButton({ trip }) {
       </Link>
 
       {confirmOpen && (
-        <div className="modal-backdrop" onClick={() => !busy && setConfirmOpen(false)}>
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="join-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <dialog
+          ref={dialogRef}
+          className="modal"
+          aria-labelledby="join-modal-title"
+          onCancel={(event) => {
+            if (busy) event.preventDefault();
+            else setConfirmOpen(false);
+          }}
+          onClick={(event) => {
+            if (!busy && event.target === event.currentTarget) setConfirmOpen(false);
+          }}
+        >
+          <div className="modal-content">
             <h2 id="join-modal-title">Request to Join Trip?</h2>
             <p>
               Your request for <strong>{trip.title}</strong> will be sent to the host. Private trip
@@ -161,11 +170,11 @@ export default function JoinRequestButton({ trip }) {
                 CANCEL
               </button>
               <button type="button" className="btn-primary" disabled={busy} onClick={handleConfirm}>
-                {busy ? 'Sending...' : 'CONFIRM REQUEST'}
+                {busy ? <Loading>Sending…</Loading> : 'CONFIRM REQUEST'}
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );
