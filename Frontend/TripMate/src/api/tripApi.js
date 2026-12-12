@@ -212,3 +212,81 @@ export async function withdrawJoinRequest(requestId) {
   }
   return result;
 }
+
+// ---- Trip Management (Member 2 - F6) ----
+
+export async function updateTrip(tripId, updates) {
+  const response = await fetch(`/api/trips/${tripId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(updates),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to update trip.');
+  }
+  return result;
+}
+
+export async function publishTrip(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/publish`, {
+    method: 'PATCH',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to publish trip.');
+  }
+  return result;
+}
+
+export async function setTripRegistration(tripId, registrationOpen) {
+  const response = await fetch(`/api/trips/${tripId}/registration`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ registrationOpen }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to update registration status.');
+  }
+  return result;
+}
+
+export async function updateTripStatus(tripId, status) {
+  const response = await fetch(`/api/trips/${tripId}/status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ status }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to update trip status.');
+  }
+  return result;
+}
+
+export async function cancelTrip(tripId, cancellationReason) {
+  const response = await fetch(`/api/trips/${tripId}/cancel`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ cancellationReason }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to cancel trip.');
+  }
+  return result;
+}

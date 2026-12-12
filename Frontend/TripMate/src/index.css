@@ -786,3 +786,108 @@ textarea:focus-visible {
 .status-badge--withdrawn {
   background-color: #D9D9D9;
 }
+
+/* Trip Management (Member 2 - F6) */
+.trip-card__status-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.trip-card__host-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.trip-card__cancel-note {
+  font-size: 13px;
+  color: #B71C1C;
+}
+
+.status-badge--cancelled {
+  background-color: #FFF5F5;
+  border-color: #C62828;
+  color: #B71C1C;
+}
+
+.status-badge--closed,
+.status-badge--completed,
+.status-badge--ongoing {
+  background-color: #D9D9D9;
+}
+
+.manage-panel {
+  grid-column: 1 / -1;
+  background-color: #FFFFFF;
+  border: 1px solid #CCCCCC;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.manage-panel__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+  color: #4A4646;
+}
+
+.manage-panel__subtitle {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 400;
+  color: #4A4646;
+}
+
+.manage-panel__meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #777272;
+}
+
+.manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.manage-btn {
+  min-height: 38px;
+  padding: 6px 20px;
+  font-size: 15px;
+}
+
+.manage-btn--danger {
+  background-color: #FFF5F5;
+  border-color: #C62828;
+  color: #B71C1C;
+}
+
+.manage-btn--danger:hover:not(:disabled) {
+  background-color: #FDE8E8;
+}
+
+.cancel-box {
+  background-color: #F3F0F0;
+  border: 1px dashed #C62828;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.manage-edit-form {
+  border-top: 1px solid #EEEEEE;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
