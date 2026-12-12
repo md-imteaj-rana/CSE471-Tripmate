@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthProvider from './context/AuthContext';
 import HomePage from './pages/HomePage';
+import HostRequestsPage from './pages/HostRequestsPage';
 import HostTripPage from './pages/HostTripPage';
 import LoginPage from './pages/LoginPage';
 import MyRequestsPage from './pages/MyRequestsPage';
@@ -59,6 +60,15 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <MyRequestsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/host-requests"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'admin']}>
+                <HostRequestsPage />
               </ProtectedRoute>
             }
           />

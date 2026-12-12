@@ -296,3 +296,31 @@ export async function cancelTrip(tripId, cancellationReason) {
   }
   return result;
 }
+
+// ---- Host Join Request Management (Member 3 - F10) ----
+
+export async function getHostJoinRequests(status = 'pending', tripId = '') {
+  const params = new URLSearchParams({ status });
+  if (tripId) params.set('tripId', tripId);
+  const response = await fetch(`/api/join-requests/hosting?${params}`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Failed to load join requests for your trips.');
+  }
+  return result.data;
+}
+
+export async function decideJoinRequest(requestId, decision) {
+  const response = await fetch(`/api/join-requests/${requestId}/${decision}`, {
+    method: 'PATCH',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || `Failed to ${decision} request.`);
+  }
+  return result;
+}
