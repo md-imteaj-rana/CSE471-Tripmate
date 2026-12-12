@@ -1,10 +1,12 @@
 import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
+import TripParticipant from '../models/TripParticipant.js';
 import '../models/User.js';
 import '../models/University.js';
 import { buildBudget } from '../utils/budgetCalculator.js';
 import { countAccepted, findScheduleConflict } from '../utils/tripRules.js';
 import { emitTripsChanged } from '../config/socket.js';
+import { getRegistrationEndsAt, isRegistrationOpen } from '../utils/tripRules.js';
 
 const HOST_POPULATE = {
   path: 'hostId',
@@ -28,31 +30,14 @@ function getStartOfToday() {
 }
 
 async function getAcceptedCountsByTripIds(tripIds) {
-  if (!tripIds.length || !mongoose.connection.db) return new Map();
+  if (!tripIds.length) return new Map();
 
-  const counts = new Map();
-  const collectionNames = ['tripParticipants', 'tripparticipants'];
-
-  for (const name of collectionNames) {
-    try {
-      const rows = await mongoose.connection.db
-        .collection(name)
-        .aggregate([
-          { $match: { tripId: { $in: tripIds }, status: 'accepted' } },
-          { $group: { _id: '$tripId', count: { $sum: 1 } } },
-        ])
-        .toArray();
-
-      for (const row of rows) {
-        const key = String(row._id);
-        counts.set(key, (counts.get(key) || 0) + row.count);
-      }
-    } catch {
-      // Collection may not exist yet before Member 3 implements F9.
-    }
-  }
-
-  return counts;
+  // A failed count must not advertise empty seats on either discovery or details.
+  const rows = await TripParticipant.aggregate([
+    { $match: { tripId: { $in: tripIds }, status: 'accepted' } },
+    { $group: { _id: '$tripId', count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [String(row._id), row.count]));
 }
 
 function formatHostSummary(hostDoc) {
@@ -90,14 +75,11 @@ function formatHostSummary(hostDoc) {
 
 function computeAvailability(trip, acceptedCount) {
   const remainingSeats = Math.max(0, trip.maxParticipants - acceptedCount);
-  const now = new Date();
-  const deadlineEnd = new Date(trip.registrationDeadline);
-  deadlineEnd.setHours(23, 59, 59, 999);
 
   let availabilityStatus = 'Open';
   if (trip.status === 'cancelled') {
     availabilityStatus = 'Cancelled';
-  } else if (trip.status !== 'upcoming' || trip.registrationOpen === false || now > deadlineEnd) {
+  } else if (!isRegistrationOpen(trip)) {
     availabilityStatus = 'Closed';
   } else if (remainingSeats <= 0) {
     availabilityStatus = 'Full';
@@ -320,6 +302,7 @@ export async function getTrips(req, res, next) {
       // Member 1 Homepage discovery: upcoming published trips with open registration
       filter.status = 'upcoming';
       filter.registrationOpen = { $ne: false };
+      filter.registrationClosedAt = null;
       filter.registrationDeadline = { $gte: getStartOfToday() };
     }
 
@@ -401,7 +384,21 @@ export async function getTrips(req, res, next) {
   }
 }
 
-// GET /api/trips/:tripId — Retrieve public trip summary by ID
+// Only day labels and activity titles belong in the public preview, never notes or locations.
+function formatItineraryPreview(itinerary) {
+  if (!Array.isArray(itinerary)) return [];
+  return itinerary.map((day, index) => {
+    const activities = Array.isArray(day?.activities) ? day.activities : [];
+    return {
+      dayLabel: (typeof day?.dayLabel === 'string' && day.dayLabel.trim()) || `Day ${index + 1}`,
+      activities: activities
+        .map((activity) => (typeof activity === 'string' ? activity : activity?.title))
+        .filter((title) => typeof title === 'string' && title.trim()),
+    };
+  });
+}
+
+// GET /api/trips/:tripId — Public trip details and availability (Member 1 - F2)
 export async function getTripById(req, res, next) {
   try {
     const { tripId } = req.params;
@@ -410,12 +407,22 @@ export async function getTripById(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid trip ID.' });
     }
 
-    const trip = await Trip.findById(tripId).populate({
-      path: 'hostId',
-      select:
-        'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
-      populate: { path: 'universityId', select: 'name shortName' },
-    });
+    const trip = await Trip.findById(tripId)
+      .select(
+        'hostId title description coverImageUrl tripType destination.name destination.country ' +
+          'startAt endAt registrationDeadline maxParticipants status registrationOpen ' +
+          'registrationClosedAt cancellationReason rules transportPreview.mode transportPreview.summary ' +
+          'accommodationPreview.type accommodationPreview.summary budget.currency budget.items.category ' +
+          'budget.items.description budget.items.estimatedAmount budget.estimatedTotal budget.estimatedPerPerson ' +
+          'itinerary.dayLabel itinerary.activities createdAt updatedAt'
+      )
+      .populate({
+        path: 'hostId',
+        select:
+          'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
+        populate: { path: 'universityId', select: 'name shortName' },
+      })
+      .lean();
 
     if (!trip) {
       return res.status(404).json({ success: false, message: 'Trip not found.' });
@@ -432,7 +439,11 @@ export async function getTripById(req, res, next) {
 
     res.status(200).json({
       success: true,
-      data: formatted,
+      data: {
+        ...formatted,
+        registrationEndsAt: getRegistrationEndsAt(trip),
+        itineraryPreview: formatItineraryPreview(trip.itinerary),
+      },
     });
   } catch (error) {
     next(error);

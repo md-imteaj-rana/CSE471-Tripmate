@@ -19,6 +19,9 @@ export function useTripsRealtime(onTripsChanged) {
     let socket = null;
     let cancelled = false;
     let debounceTimer = null;
+    let connectedBefore = false;
+    const refresh = () => callbackRef.current?.();
+    window.addEventListener('focus', refresh);
 
     getToken().then((token) => {
       if (cancelled || !token) return;
@@ -30,7 +33,10 @@ export function useTripsRealtime(onTripsChanged) {
       });
 
       socket.on('connect', () => {
-        if (!cancelled) setRealtimeStatus('connected');
+        if (cancelled) return;
+        setRealtimeStatus('connected');
+        if (connectedBefore) refresh();
+        connectedBefore = true;
       });
 
       socket.on('disconnect', () => {
@@ -43,14 +49,15 @@ export function useTripsRealtime(onTripsChanged) {
 
       socket.on('trips:changed', () => {
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          callbackRef.current?.();
-        }, 150);
+        debounceTimer = setTimeout(refresh, 150);
       });
+    }).catch(() => {
+      if (!cancelled) setRealtimeStatus('disconnected');
     });
 
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', refresh);
       clearTimeout(debounceTimer);
       if (socket) socket.disconnect();
     };

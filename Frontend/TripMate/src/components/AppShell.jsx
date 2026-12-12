@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/authHelpers';
+import Loading from './Loading';
 
 export default function AppShell({
   children,
@@ -10,12 +12,23 @@ export default function AppShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   const isHome = location.pathname === '/';
 
   async function handleLogout() {
-    await logout();
-    navigate('/login');
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await logout();
+      navigate('/login');
+    } catch {
+      setLogoutError('Could not log out. Please try again.');
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -31,7 +44,22 @@ export default function AppShell({
           <span>TN</span>
         </button>
 
-        {sidebarContent}
+        {sidebarContent && (
+          <>
+            <button
+              type="button"
+              className="nav-btn filter-toggle"
+              aria-controls="trip-filters"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              {filtersOpen ? 'Hide filters' : 'Trip filters'}
+            </button>
+            <div id="trip-filters" className={filtersOpen ? 'filters-open' : ''}>
+              {sidebarContent}
+            </div>
+          </>
+        )}
       </aside>
 
       {/* White Rounded Main Panel */}
@@ -39,7 +67,7 @@ export default function AppShell({
         <header className={`top-nav ${headerLeft ? 'top-nav--with-search' : ''}`}>
           {headerLeft && <div className="top-nav__left">{headerLeft}</div>}
 
-          <div className="top-nav__actions">
+          <nav className="top-nav__actions" aria-label="Main navigation">
             {!isHome && (
               <button
                 type="button"
@@ -58,13 +86,13 @@ export default function AppShell({
                 aria-label="Host a Trip"
                 onClick={() => navigate('/host-trip')}
               >
-                +
+                <span aria-hidden="true">+</span><span className="create-label"> Host a Trip</span>
               </button>
             )}
 
             <button
               type="button"
-              className="nav-btn nav-btn--icon"
+              className="nav-btn nav-btn--icon nav-btn--planned"
               aria-label="Notifications (Module 3)"
               title="Notifications will be enabled in Module 3"
               disabled
@@ -74,7 +102,7 @@ export default function AppShell({
 
             <button
               type="button"
-              className="nav-btn"
+              className="nav-btn nav-btn--planned"
               title="My Trips will be enabled in Module 2"
               disabled
             >
@@ -93,7 +121,7 @@ export default function AppShell({
 
             <button
               type="button"
-              className="nav-btn"
+              className="nav-btn nav-btn--planned"
               title="Chats will be enabled in Module 3"
               disabled
             >
@@ -117,12 +145,13 @@ export default function AppShell({
               </span>
             )}
 
-            <button type="button" className="nav-btn" onClick={handleLogout}>
-              Logout
+            <button type="button" className="nav-btn" onClick={handleLogout} disabled={loggingOut}>
+              {loggingOut ? <Loading>Logging out…</Loading> : 'Logout'}
             </button>
-          </div>
+          </nav>
         </header>
 
+        {logoutError && <div className="alert alert--error" role="alert">{logoutError}</div>}
         {children}
       </main>
     </div>

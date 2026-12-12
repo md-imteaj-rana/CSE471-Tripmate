@@ -1,10 +1,21 @@
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 
+export function getRegistrationEndsAt(trip) {
+  const end = new Date(trip.registrationDeadline);
+  end.setHours(24, 0, 0, 0);
+  return end;
+}
+
 export function isRegistrationOpen(trip, now = new Date()) {
-  const deadlineEnd = new Date(trip.registrationDeadline);
-  deadlineEnd.setHours(23, 59, 59, 999);
-  return trip.status === 'upcoming' && trip.registrationOpen !== false && now <= deadlineEnd;
+  // The closure timestamp may already exist in MongoDB before the F6 schema is merged.
+  const closedAt = trip.registrationClosedAt ?? trip.get?.('registrationClosedAt');
+  return (
+    trip.status === 'upcoming' &&
+    trip.registrationOpen !== false &&
+    !closedAt &&
+    now < getRegistrationEndsAt(trip)
+  );
 }
 
 export function countAccepted(tripId) {

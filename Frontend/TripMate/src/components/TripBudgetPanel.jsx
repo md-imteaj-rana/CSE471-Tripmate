@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { saveTripBudget } from '../api/tripApi';
 import { toApiBudget, validateItems } from '../utils/budget';
+import Loading from './Loading';
 import BudgetEditor from './BudgetEditor';
 
 // Budget panel shown under a saved trip (Member 4 - F13)
@@ -63,7 +64,7 @@ export default function TripBudgetPanel({ trip, onBudgetSaved }) {
           disabled={saving || locked}
           onClick={handleSave}
         >
-          {saving ? 'Saving...' : 'Save Budget'}
+          {saving ? <Loading>Saving…</Loading> : 'Save Budget'}
         </button>
       </div>
     </div>

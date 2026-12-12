@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createUniversity, getUniversities, updateMyProfile } from '../api/tripApi';
 import AppShell from '../components/AppShell';
+import Loading from '../components/Loading';
+import { useRemoteData } from '../hooks/useRemoteData';
 import { useAuth } from '../context/authHelpers';
 
 export default function ProfilePage() {
@@ -14,19 +16,14 @@ export default function ProfilePage() {
 
   // Admin-only RBAC state: view & add approved universities
   const isAdmin = user?.role === 'admin';
-  const [universities, setUniversities] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const { data: universities = [], loading, error: listError, refresh } = useRemoteData(
+    isAdmin ? getUniversities : null
+  );
   const [uniName, setUniName] = useState('');
   const [uniShort, setUniShort] = useState('');
   const [uniDomains, setUniDomains] = useState('');
   const [uniStatus, setUniStatus] = useState('');
-
-  useEffect(() => {
-    if (isAdmin) {
-      getUniversities()
-        .then(setUniversities)
-        .catch(() => {});
-    }
-  }, [isAdmin]);
 
   async function handleProfileSave(e) {
     e.preventDefault();
@@ -47,6 +44,7 @@ export default function ProfilePage() {
   async function handleAddUniversity(e) {
     e.preventDefault();
     setUniStatus('');
+    setAdding(true);
     try {
       const domains = uniDomains
         .split(',')
@@ -57,18 +55,21 @@ export default function ProfilePage() {
         shortName: uniShort,
         emailDomains: domains,
       });
-      setUniversities((prev) => [...prev, created]);
+      refresh();
       setUniName('');
       setUniShort('');
       setUniDomains('');
       setUniStatus(`Added ${created.name}.`);
     } catch (err) {
       setUniStatus(err.message);
+    } finally {
+      setAdding(false);
     }
   }
 
   return (
     <AppShell>
+      <title>{`${user.profile.displayName} · My Profile | TripMate`}</title>
       <h1 className="page-title">My Profile &amp; Account Role</h1>
 
       <section className="profile-card">
@@ -145,7 +146,7 @@ export default function ProfilePage() {
 
           <div className="form-actions">
             <button type="submit" className="btn-primary" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Profile'}
+              {saving ? <Loading>Saving…</Loading> : 'Save Profile'}
             </button>
           </div>
         </form>
@@ -198,12 +199,19 @@ export default function ProfilePage() {
               />
             </div>
             <div className="form-actions">
-              <button type="submit" className="nav-btn">
-                + Add Approved University
+              <button type="submit" className="nav-btn" disabled={adding}>
+                {adding ? <Loading>Adding university…</Loading> : '+ Add Approved University'}
               </button>
             </div>
           </form>
 
+          {loading && <Loading>Loading universities…</Loading>}
+          {listError && (
+            <div className="alert alert--error home-alert" role="alert">
+              {listError}
+              <button className="nav-btn" type="button" onClick={refresh}>Retry</button>
+            </div>
+          )}
           {universities.length > 0 && (
             <ul className="uni-list">
               {universities.map((u) => (

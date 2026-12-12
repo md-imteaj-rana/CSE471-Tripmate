@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   BUDGET_CATEGORIES,
   CURRENCIES,
@@ -12,6 +13,7 @@ const MAX_ITEMS = 50;
 // Reusable budget editor with live totals (Member 4 - F13)
 // Props: currency, items, maxParticipants, onChange({ currency, items })
 export default function BudgetEditor({ currency, items, maxParticipants, onChange }) {
+  const currencyId = useId();
   const totals = calculateTotals(items, maxParticipants);
   const capacity = Number(maxParticipants);
   const hasCapacity = Number.isInteger(capacity) && capacity >= 1;
@@ -38,9 +40,9 @@ export default function BudgetEditor({ currency, items, maxParticipants, onChang
   return (
     <div className="budget-editor">
       <div className="budget-editor__currency">
-        <label htmlFor="budget-currency">Currency</label>
+        <label htmlFor={currencyId}>Currency</label>
         <select
-          id="budget-currency"
+          id={currencyId}
           className="pill-input"
           value={currency}
           onChange={(e) => onChange({ currency: e.target.value, items })}
@@ -136,7 +138,7 @@ export function BudgetBreakdown({ breakdown, currency }) {
   if (rows.length === 0) return null;
 
   return (
-    <table className="budget-breakdown">
+    <table className="budget-breakdown" aria-label="Expense breakdown">
       <thead>
         <tr>
           <th>Category</th>
@@ -148,10 +150,10 @@ export function BudgetBreakdown({ breakdown, currency }) {
       <tbody>
         {rows.map((row) => (
           <tr key={row.category}>
-            <td>{categoryLabel(row.category)}</td>
-            <td>{formatMoney(row.total, currency)}</td>
-            <td>{formatMoney(row.perPerson, currency)}</td>
-            <td>
+            <th scope="row">{categoryLabel(row.category)}</th>
+            <td data-label="Total">{formatMoney(row.total, currency)}</td>
+            <td data-label="Per person">{formatMoney(row.perPerson, currency)}</td>
+            <td data-label="Share">
               <div className="budget-bar" title={`${row.percentage}%`}>
                 <div style={{ width: `${row.percentage}%` }} />
               </div>

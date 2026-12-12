@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getTrips } from '../api/tripApi';
 import AppShell from '../components/AppShell';
 import { useAuth } from '../context/authHelpers';
-import { useTripsRealtime } from '../hooks/useTripsRealtime';
+import Loading from '../components/Loading';
+import { useLiveTrips } from '../hooks/useRemoteData';
 import { formatMoney } from '../utils/budget';
 
 const INITIAL_FILTERS = {
@@ -28,71 +29,27 @@ function formatCardDate(dateStr) {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [notice] = useState(location.state?.requestNotice);
   const { user } = useAuth();
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [searchInput, setSearchInput] = useState('');
   const [openFilter, setOpenFilter] = useState('');
-  const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
   const isAdmin = user?.role === 'admin';
   const firstName = (user?.profile?.displayName || user?.username || 'Traveler').split(' ')[0];
 
-  const fetchTrips = useCallback(async () => {
-    setError('');
-    try {
-      const query = {
-        search: filters.search,
-        destination: filters.destination,
-        startDate: filters.startDate,
-        endDate: filters.endDate,
-        maxBudget: filters.maxBudget,
-        seatsOnly: filters.seatsOnly ? 'true' : undefined,
-        status: isAdmin ? filters.status : 'upcoming',
-      };
-      const data = await getTrips(query);
-      setTrips(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load published trips.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filters, isAdmin]);
+  const loadTrips = useCallback(() => getTrips({
+    ...filters,
+    status: isAdmin ? filters.status : 'upcoming',
+  }), [filters, isAdmin]);
+  const { data: trips = [], loading, error, refresh, realtimeStatus } = useLiveTrips(loadTrips);
 
   useEffect(() => {
-    let cancelled = false;
-    const query = {
-      search: filters.search,
-      destination: filters.destination,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
-      maxBudget: filters.maxBudget,
-      seatsOnly: filters.seatsOnly ? 'true' : undefined,
-      status: isAdmin ? filters.status : 'upcoming',
-    };
-
-    getTrips(query)
-      .then((data) => {
-        if (!cancelled) {
-          setTrips(data);
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err.message || 'Failed to load published trips.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [filters, isAdmin]);
+    if (location.state?.requestNotice) {
+      navigate('/', { replace: true, state: null });
+    }
+  }, [location.state, navigate]);
 
   // Debounce search input so server-side filtering feels immediate without spamming requests
   useEffect(() => {
@@ -101,8 +58,6 @@ export default function HomePage() {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
-
-  const realtimeStatus = useTripsRealtime(fetchTrips);
 
   function toggleFilterSection(name) {
     setOpenFilter((prev) => (prev === name ? '' : name));
@@ -285,6 +240,8 @@ export default function HomePage() {
 
   return (
     <AppShell sidebarContent={sidebarFilters} headerLeft={searchHeader} showCreatePlus>
+      <title>Explore Trips | TripMate</title>
+      {notice && <div className="alert alert--success" role="status">{notice}</div>}
       <div className="home-greeting-row">
         <h1 className="page-title">Hello, {firstName}! Where to?</h1>
         <span
@@ -300,13 +257,13 @@ export default function HomePage() {
       {error && (
         <div className="alert alert--error home-alert" role="alert">
           <span>{error}</span>
-          <button type="button" className="nav-btn" onClick={fetchTrips}>
+          <button type="button" className="nav-btn" onClick={refresh}>
             Retry
           </button>
         </div>
       )}
 
-      {loading && <p className="home-state-msg">Loading published trips...</p>}
+      {loading && <Loading>{trips.length ? 'Refreshing trips…' : 'Loading published trips…'}</Loading>}
 
       {!loading && !error && trips.length === 0 && (
         <div className="empty-state">
@@ -323,7 +280,7 @@ export default function HomePage() {
         </div>
       )}
 
-      {!loading && trips.length > 0 && (
+      {trips.length > 0 && (
         <section className="trip-list" aria-label="Published Trips">
           {trips.map((trip) => {
             const perPerson = trip.budget?.estimatedPerPerson || 0;

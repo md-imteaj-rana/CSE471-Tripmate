@@ -71,10 +71,10 @@ export async function updateMyProfile(profileData) {
 export async function getUniversities() {
   const response = await fetch('/api/universities');
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to load universities.');
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Failed to load universities.');
   }
-  return result.data || [];
+  return result.data;
 }
 
 export async function createUniversity(data) {
@@ -122,22 +122,27 @@ export async function getTrips(filters = {}) {
 
   const query = params.toString();
   const response = await fetch(`/api/trips${query ? `?${query}` : ''}`, {
+    cache: 'no-store',
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to load trips.');
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Failed to load trips.');
   }
-  return result.data || [];
+  return result.data;
 }
 
 export async function getTripById(tripId) {
+  if (!/^[a-f\d]{24}$/i.test(tripId)) {
+    throw new Error('Invalid trip ID.');
+  }
   const response = await fetch(`/api/trips/${tripId}`, {
+    cache: 'no-store',
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to load trip.');
+  if (!response.ok || !result?.data?._id) {
+    throw new Error(result?.message || 'Failed to load trip.');
   }
   return result.data;
 }
@@ -183,8 +188,8 @@ export async function requestToJoin(tripId) {
     body: JSON.stringify({ tripId }),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to send join request.');
+  if (!response.ok || !result?.success || !result.data?._id || result.data.tripId !== tripId) {
+    throw new Error(result?.message || 'Failed to send join request.');
   }
   return result;
 }
@@ -192,13 +197,14 @@ export async function requestToJoin(tripId) {
 export async function getMyJoinRequests(tripId) {
   const query = tripId ? `?tripId=${encodeURIComponent(tripId)}` : '';
   const response = await fetch(`/api/join-requests/mine${query}`, {
+    cache: 'no-store',
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to load your join requests.');
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Failed to load your join requests.');
   }
-  return result.data || [];
+  return result.data;
 }
 
 export async function withdrawJoinRequest(requestId) {
@@ -207,8 +213,8 @@ export async function withdrawJoinRequest(requestId) {
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
-    throw new Error(result.message || 'Failed to withdraw request.');
+  if (!response.ok || !result?.success || result.data?.status !== 'withdrawn') {
+    throw new Error(result?.message || 'Failed to withdraw request.');
   }
   return result;
 }
