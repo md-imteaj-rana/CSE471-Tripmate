@@ -3,7 +3,19 @@ import Trip from '../models/Trip.js';
 import '../models/User.js';
 import '../models/University.js';
 import { buildBudget } from '../utils/budgetCalculator.js';
+import { countAccepted, findScheduleConflict } from '../utils/tripRules.js';
 import { emitTripsChanged } from '../config/socket.js';
+
+const HOST_POPULATE = {
+  path: 'hostId',
+  select:
+    'publicUserId username profile.displayName profile.avatarUrl universityId ratingSummary travelGuideBadge emailVerifiedAt',
+  populate: { path: 'universityId', select: 'name shortName' },
+};
+
+function isTripHost(trip, user) {
+  return Boolean(user && String(trip.hostId?._id || trip.hostId) === String(user._id));
+}
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -119,6 +131,8 @@ function formatPublicTrip(tripDoc, acceptedCount = 0) {
     maxParticipants: trip.maxParticipants,
     status: trip.status,
     registrationOpen: trip.registrationOpen !== false,
+    registrationClosedAt: trip.registrationClosedAt || null,
+    cancellationReason: trip.status === 'cancelled' ? trip.cancellationReason || '' : '',
     rules: trip.rules || [],
     transportPreview: trip.transportPreview || { mode: '', summary: '' },
     accommodationPreview: trip.accommodationPreview || { type: '', summary: '' },
@@ -206,11 +220,10 @@ export async function createTrip(req, res, next) {
     const tripStatus = status === 'upcoming' ? 'upcoming' : 'draft';
 
     if (tripStatus === 'upcoming') {
-      const overlappingTrip = await Trip.findOne({
-        hostId,
-        status: { $in: ['upcoming', 'ongoing'] },
-        startAt: { $lte: endDate },
-        endAt: { $gte: startDate },
+      const overlappingTrip = await findScheduleConflict(hostId, {
+        _id: null,
+        startAt: startDate,
+        endAt: endDate,
       });
 
       if (overlappingTrip) {
@@ -420,6 +433,400 @@ export async function getTripById(req, res, next) {
     res.status(200).json({
       success: true,
       data: formatted,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ============================================================================
+// Member 2 (Module 2 - F6: Trip Management) — Host-only lifecycle & edit APIs
+// ============================================================================
+
+// Helper: load one trip and verify that the logged-in user is its host
+async function loadHostedTrip(req, res) {
+  const { tripId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(tripId)) {
+    res.status(400).json({ success: false, message: 'Invalid trip ID.' });
+    return null;
+  }
+
+  const trip = await Trip.findById(tripId);
+  if (!trip) {
+    res.status(404).json({ success: false, message: 'Trip not found.' });
+    return null;
+  }
+
+  if (!isTripHost(trip, req.user)) {
+    res.status(403).json({
+      success: false,
+      message: 'Only the trip host can manage or edit this trip.',
+    });
+    return null;
+  }
+
+  return trip;
+}
+
+// PUT /api/trips/:tripId — Host-only edit of trip details
+export async function updateTrip(req, res, next) {
+  try {
+    const trip = await loadHostedTrip(req, res);
+    if (!trip) return;
+
+    if (trip.status === 'completed' || trip.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: `A ${trip.status} trip cannot be edited.`,
+      });
+    }
+
+    const {
+      title,
+      description,
+      coverImageUrl,
+      tripType,
+      destination,
+      startAt,
+      endAt,
+      registrationDeadline,
+      maxParticipants,
+      rules,
+      transportPreview,
+      accommodationPreview,
+    } = req.body;
+
+    const nextTitle = title !== undefined ? String(title).trim() : trip.title;
+    const nextDescription =
+      description !== undefined ? String(description).trim() : trip.description;
+    const nextDestinationName =
+      destination !== undefined
+        ? typeof destination === 'string'
+          ? destination.trim()
+          : String(destination?.name || '').trim()
+        : trip.destination?.name;
+
+    if (!nextTitle || !nextDescription || !nextDestinationName) {
+      return res.status(400).json({
+        success: false,
+        message: 'Trip title, description, and destination are required.',
+      });
+    }
+
+    const startDate = startAt !== undefined ? new Date(startAt) : new Date(trip.startAt);
+    const endDate = endAt !== undefined ? new Date(endAt) : new Date(trip.endAt);
+    const deadlineDate =
+      registrationDeadline !== undefined
+        ? new Date(registrationDeadline)
+        : new Date(trip.registrationDeadline);
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      Number.isNaN(deadlineDate.getTime())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide valid start, end, and registration deadline dates.',
+      });
+    }
+
+    if (endDate < startDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'End date must be on or after the start date.',
+      });
+    }
+
+    if (deadlineDate > startDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration deadline must be on or before the start date.',
+      });
+    }
+
+    const capacity =
+      maxParticipants !== undefined ? Number(maxParticipants) : trip.maxParticipants;
+
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Max capacity must be a whole number of at least 1.',
+      });
+    }
+
+    const acceptedCount = await countAccepted(trip._id);
+    if (capacity < acceptedCount) {
+      return res.status(400).json({
+        success: false,
+        message: `Max capacity cannot be less than the ${acceptedCount} already accepted participant(s).`,
+      });
+    }
+
+    // Re-check host schedule overlap if trip is active (upcoming or ongoing)
+    if (trip.status === 'upcoming' || trip.status === 'ongoing') {
+      const overlap = await findScheduleConflict(req.user._id, {
+        _id: trip._id,
+        startAt: startDate,
+        endAt: endDate,
+      });
+      if (overlap) {
+        return res.status(409).json({
+          success: false,
+          message: `Schedule conflict: these dates overlap with "${overlap.title}".`,
+        });
+      }
+    }
+
+    trip.title = nextTitle;
+    trip.description = nextDescription;
+    if (coverImageUrl !== undefined) trip.coverImageUrl = String(coverImageUrl || '');
+    if (tripType !== undefined) trip.tripType = tripType;
+    trip.destination = {
+      name: nextDestinationName,
+      country:
+        typeof destination === 'object' && destination?.country
+          ? String(destination.country).trim()
+          : trip.destination?.country || 'Bangladesh',
+    };
+    trip.startAt = startDate;
+    trip.endAt = endDate;
+    trip.registrationDeadline = deadlineDate;
+
+    const capacityChanged = capacity !== trip.maxParticipants;
+    trip.maxParticipants = capacity;
+
+    if (rules !== undefined) {
+      trip.rules = Array.isArray(rules)
+        ? rules.map((r) => String(r).trim()).filter(Boolean)
+        : [];
+    }
+    if (transportPreview !== undefined) {
+      trip.transportPreview = {
+        mode: String(transportPreview?.mode || '').trim(),
+        summary: String(transportPreview?.summary || '').trim(),
+      };
+    }
+    if (accommodationPreview !== undefined) {
+      trip.accommodationPreview = {
+        type: String(accommodationPreview?.type || '').trim(),
+        summary: String(accommodationPreview?.summary || '').trim(),
+      };
+    }
+
+    // Keep Member 4's per-person budget calculation accurate if maxParticipants changed
+    if (capacityChanged && trip.budget?.items?.length > 0) {
+      const recalculated = buildBudget(trip.budget, capacity);
+      if (!recalculated.error) {
+        trip.budget = recalculated.budget;
+      }
+    }
+
+    await trip.save();
+    await trip.populate(HOST_POPULATE);
+
+    emitTripsChanged({ action: 'updated', tripId: String(trip._id), status: trip.status });
+
+    res.status(200).json({
+      success: true,
+      message: 'Trip details updated successfully!',
+      data: formatPublicTrip(trip, acceptedCount),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// PATCH /api/trips/:tripId/publish — Host-only publish a draft trip to upcoming
+export async function publishTrip(req, res, next) {
+  try {
+    const trip = await loadHostedTrip(req, res);
+    if (!trip) return;
+
+    if (trip.status !== 'draft') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only draft trips can be published.',
+      });
+    }
+
+    const overlap = await findScheduleConflict(req.user._id, trip);
+    if (overlap) {
+      return res.status(409).json({
+        success: false,
+        message: `You already have an overlapping trip ("${overlap.title}") on these dates.`,
+      });
+    }
+
+    trip.status = 'upcoming';
+    trip.registrationOpen = true;
+    trip.registrationClosedAt = null;
+    await trip.save();
+    await trip.populate(HOST_POPULATE);
+
+    const acceptedCount = await countAccepted(trip._id);
+    emitTripsChanged({ action: 'published', tripId: String(trip._id), status: 'upcoming' });
+
+    res.status(200).json({
+      success: true,
+      message: 'Trip published successfully!',
+      data: formatPublicTrip(trip, acceptedCount),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// PATCH /api/trips/:tripId/registration — Host-only close or reopen registration
+// Keeps registration state separate from lifecycle status (upcoming).
+export async function toggleTripRegistration(req, res, next) {
+  try {
+    const trip = await loadHostedTrip(req, res);
+    if (!trip) return;
+
+    if (trip.status !== 'upcoming') {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration can only be changed while the trip status is upcoming.',
+      });
+    }
+
+    const nextOpen =
+      typeof req.body?.registrationOpen === 'boolean'
+        ? req.body.registrationOpen
+        : !trip.registrationOpen;
+
+    if (nextOpen) {
+      const deadlineEnd = new Date(trip.registrationDeadline);
+      deadlineEnd.setHours(23, 59, 59, 999);
+      if (new Date() > deadlineEnd) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'The registration deadline has already passed. Extend the deadline first to reopen registration.',
+        });
+      }
+      trip.registrationOpen = true;
+      trip.registrationClosedAt = null;
+    } else {
+      trip.registrationOpen = false;
+      trip.registrationClosedAt = new Date();
+    }
+
+    await trip.save();
+    await trip.populate(HOST_POPULATE);
+
+    const acceptedCount = await countAccepted(trip._id);
+    emitTripsChanged({
+      action: 'registration-updated',
+      tripId: String(trip._id),
+      registrationOpen: trip.registrationOpen,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: trip.registrationOpen
+        ? 'Registration reopened for this trip.'
+        : 'Registration closed for this trip.',
+      data: formatPublicTrip(trip, acceptedCount),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// PATCH /api/trips/:tripId/status — Host-only lifecycle transitions (upcoming -> ongoing -> completed)
+const ALLOWED_STATUS_TRANSITIONS = {
+  upcoming: ['ongoing', 'completed'],
+  ongoing: ['completed'],
+};
+
+export async function updateTripStatus(req, res, next) {
+  try {
+    const trip = await loadHostedTrip(req, res);
+    if (!trip) return;
+
+    const nextStatus = String(req.body?.status || '').trim().toLowerCase();
+    const allowed = ALLOWED_STATUS_TRANSITIONS[trip.status] || [];
+
+    if (!allowed.includes(nextStatus)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          allowed.length > 0
+            ? `Cannot change status from "${trip.status}" to "${nextStatus || 'empty'}". Allowed next status: ${allowed.join(' or ')}.`
+            : `Cannot change lifecycle status when a trip is "${trip.status}".`,
+      });
+    }
+
+    trip.status = nextStatus;
+    trip.registrationOpen = false;
+    if (!trip.registrationClosedAt) {
+      trip.registrationClosedAt = new Date();
+    }
+
+    await trip.save();
+    await trip.populate(HOST_POPULATE);
+
+    const acceptedCount = await countAccepted(trip._id);
+    emitTripsChanged({ action: 'status-updated', tripId: String(trip._id), status: trip.status });
+
+    res.status(200).json({
+      success: true,
+      message: `Trip status updated to ${nextStatus}.`,
+      data: formatPublicTrip(trip, acceptedCount),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// PATCH /api/trips/:tripId/cancel — Host-only cancel trip with a cancellation reason
+export async function cancelTrip(req, res, next) {
+  try {
+    const trip = await loadHostedTrip(req, res);
+    if (!trip) return;
+
+    if (trip.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'This trip is already cancelled.',
+      });
+    }
+
+    if (trip.status === 'completed') {
+      return res.status(400).json({
+        success: false,
+        message: 'A completed trip cannot be cancelled.',
+      });
+    }
+
+    const reason = String(req.body?.cancellationReason || '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a cancellation reason (at least 5 characters).',
+      });
+    }
+
+    trip.status = 'cancelled';
+    trip.cancellationReason = reason.slice(0, 500);
+    trip.registrationOpen = false;
+    if (!trip.registrationClosedAt) {
+      trip.registrationClosedAt = new Date();
+    }
+
+    await trip.save();
+    await trip.populate(HOST_POPULATE);
+
+    const acceptedCount = await countAccepted(trip._id);
+    emitTripsChanged({ action: 'cancelled', tripId: String(trip._id), status: 'cancelled' });
+
+    res.status(200).json({
+      success: true,
+      message: 'Trip has been cancelled.',
+      data: formatPublicTrip(trip, acceptedCount),
     });
   } catch (error) {
     next(error);
