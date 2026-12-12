@@ -1116,3 +1116,134 @@ body:has(.modal[open]) {
   flex-direction: column;
   gap: 14px;
 }
+
+/* Host Join Request Management (Member 3 - F10) */
+.btn-primary--small {
+  min-height: 36px;
+  padding: 6px 22px;
+  font-size: 15px;
+}
+
+.request-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.request-group {
+  background-color: #F3F0F0;
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+
+.request-group__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #E2DDDD;
+}
+
+.request-group__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.request-group__title a {
+  color: inherit;
+}
+
+.request-group__meta {
+  font-size: 14px;
+  color: #777272;
+}
+
+.request-group__seats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.request-group__seats strong {
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.applicant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.applicant-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  background-color: #FFFFFF;
+  border: 1px solid #E2DDDD;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.applicant-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.applicant-avatar--initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0088FF;
+  color: #FFFFFF;
+  font-size: 20px;
+}
+
+.applicant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.applicant-info strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.applicant-username {
+  font-weight: 400;
+  color: #999999;
+  font-size: 14px;
+}
+
+.applicant-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .applicant-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .applicant-actions,
+  .applicant-row > .status-badge {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    justify-self: start;
+  }
+}

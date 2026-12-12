@@ -60,7 +60,14 @@ export default function JoinRequestButton({ trip, onRefresh }) {
   }
 
   if (isHost) {
-    return <p className="join-note">You are the host of this trip.</p>;
+    return (
+      <div className="join-box">
+        <p className="join-note">You are the host of this trip.</p>
+        <Link to={`/host-requests?trip=${trip._id}`} className="nav-btn auth-link-btn">
+          Review Join Requests
+        </Link>
+      </div>
+    );
   }
 
   if (loading && !data && !busy) {

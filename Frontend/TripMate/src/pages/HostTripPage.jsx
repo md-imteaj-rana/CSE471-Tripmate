@@ -154,6 +154,12 @@ export default function HostTripPage() {
                   {openBudgetId === trip._id ? 'Hide Budget' : 'Budget & Expenses'}
                 </button>
 
+                {trip.status !== 'draft' && (
+                  <Link to={`/host-requests?trip=${trip._id}`} className="nav-btn">
+                    Join Requests
+                  </Link>
+                )}
+
                 <Link to={`/trips/${trip._id}`} className="nav-btn">
                   View Trip
                 </Link>
