@@ -5,6 +5,7 @@ import '../models/User.js';
 import '../models/University.js';
 import { buildBudget } from '../utils/budgetCalculator.js';
 import { countAccepted, findScheduleConflict } from '../utils/tripRules.js';
+import { sanitizePrivateDetails } from '../utils/myTrips.js';
 import { emitTripsChanged } from '../config/socket.js';
 import { getRegistrationEndsAt, isRegistrationOpen } from '../utils/tripRules.js';
 
@@ -142,6 +143,7 @@ export async function createTrip(req, res, next) {
       rules = [],
       transportPreview = {},
       accommodationPreview = {},
+      privateDetails,
       budget,
     } = req.body;
 
@@ -244,6 +246,7 @@ export async function createTrip(req, res, next) {
         type: accommodationPreview.type || '',
         summary: accommodationPreview.summary || '',
       },
+      ...(privateDetails && { privateDetails: sanitizePrivateDetails(privateDetails) }),
       ...(calculatedBudget && { budget: calculatedBudget }),
     });
 
@@ -506,6 +509,7 @@ export async function updateTrip(req, res, next) {
       rules,
       transportPreview,
       accommodationPreview,
+      privateDetails,
     } = req.body;
 
     const nextTitle = title !== undefined ? String(title).trim() : trip.title;
@@ -624,6 +628,11 @@ export async function updateTrip(req, res, next) {
         type: String(accommodationPreview?.type || '').trim(),
         summary: String(accommodationPreview?.summary || '').trim(),
       };
+    }
+
+    // Private logistics shown to the host and accepted participants in My Trips (F14)
+    if (privateDetails !== undefined) {
+      trip.privateDetails = sanitizePrivateDetails(privateDetails);
     }
 
     // Keep Member 4's per-person budget calculation accurate if maxParticipants changed

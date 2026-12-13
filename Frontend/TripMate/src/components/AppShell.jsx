@@ -102,9 +102,8 @@ export default function AppShell({
 
             <button
               type="button"
-              className="nav-btn nav-btn--planned"
-              title="My Trips will be enabled in Module 2"
-              disabled
+              className={`nav-btn ${location.pathname.startsWith('/my-trips') ? 'nav-btn--active' : ''}`}
+              onClick={() => navigate('/my-trips')}
             >
               My Trips
             </button>

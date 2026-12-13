@@ -34,6 +34,19 @@ const tripParticipantSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Member 4 (F14): one-way Google Calendar link. We store only the created event reference.
+    calendarEventId: {
+      type: String,
+      default: null,
+    },
+    calendarEventLink: {
+      type: String,
+      default: null,
+    },
+    calendarAddedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

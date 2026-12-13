@@ -324,3 +324,48 @@ export async function decideJoinRequest(requestId, decision) {
   }
   return result;
 }
+
+// ---- My Trips and Participant Information (Member 4 - F14) ----
+
+export async function getMyTrips() {
+  const response = await fetch('/api/my-trips', {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data?.trips) {
+    throw new Error(result?.message || 'Failed to load your trips.');
+  }
+  return result.data;
+}
+
+export async function getMyTripDetails(tripId) {
+  if (!/^[a-f\d]{24}$/i.test(tripId)) {
+    throw new Error('Invalid trip ID.');
+  }
+  const response = await fetch(`/api/my-trips/${tripId}`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data?.trip) {
+    throw new Error(result?.message || 'Failed to load trip information.');
+  }
+  return result.data;
+}
+
+export async function addTripToGoogleCalendar(tripId, accessToken) {
+  const response = await fetch(`/api/my-trips/${tripId}/calendar`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ accessToken }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || 'Failed to add the trip to Google Calendar.');
+  }
+  return result;
+}

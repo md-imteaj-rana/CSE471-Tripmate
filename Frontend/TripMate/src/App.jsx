@@ -7,6 +7,8 @@ import HostRequestsPage from './pages/HostRequestsPage';
 import HostTripPage from './pages/HostTripPage';
 import LoginPage from './pages/LoginPage';
 import MyRequestsPage from './pages/MyRequestsPage';
+import MyTripDetailsPage from './pages/MyTripDetailsPage';
+import MyTripsPage from './pages/MyTripsPage';
 import ProfilePage from './pages/ProfilePage';
 import SignupPage from './pages/SignupPage';
 import TripDetailsPage from './pages/TripDetailsPage';
@@ -51,6 +53,24 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'admin']}>
                 <TripDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-trips"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'admin']}>
+                <MyTripsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-trips/:tripId"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'admin']}>
+                <MyTripDetailsPage />
               </ProtectedRoute>
             }
           />

@@ -1,0 +1,173 @@
+/* My Trips and My Trip Details (Member 4 - F14). Reuses the shared grey/white card language. */
+.my-trips__subtitle,
+.my-trips__muted {
+  color: #999999;
+  font-size: 14px;
+  margin: 4px 0 12px;
+}
+
+.my-trips__back {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #686363;
+}
+
+.my-trips__section-title {
+  font-size: 20px;
+  margin: 0 0 10px;
+  color: #686363;
+}
+
+.my-trips__pending {
+  margin-top: 28px;
+  border-top: 1px solid #eeeeee;
+  padding-top: 16px;
+}
+
+.my-trips__tab--active {
+  background: #4df0f6;
+}
+
+.my-trips__role {
+  background: #d9d9d9;
+  color: #686363;
+}
+.my-trips__role--hosting {
+  background: #4df0f6;
+}
+
+.my-trips__pay {
+  font-weight: bold;
+}
+.my-trips__pay--paid {
+  color: #1b7f3b;
+}
+.my-trips__pay--partially_paid {
+  color: #b36b00;
+}
+.my-trips__pay--unpaid {
+  color: #b3261e;
+}
+
+.my-trip__badges {
+  margin-bottom: 4px;
+}
+
+.my-trip__notice {
+  background: #f3f0f0;
+  border: 1px solid #eeeeee;
+  color: #686363;
+  margin: 8px 0 16px;
+}
+
+.my-trip__card {
+  background: #f3f0f0;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  color: #686363;
+}
+
+.my-trip__summary {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.my-trip__summary img,
+.my-trip__summary .trip-card__placeholder {
+  width: 160px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+.my-trip__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 18px;
+  flex: 1;
+}
+
+.my-trip__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.my-trip__grid--tight {
+  gap: 8px 18px;
+  margin-bottom: 10px;
+}
+
+.my-trip__field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+}
+.my-trip__label {
+  font-size: 13px;
+  color: #999999;
+}
+
+.my-trip__days {
+  display: grid;
+  gap: 10px;
+}
+.my-trip__day {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.my-trip__day ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.my-trip__time {
+  display: inline-block;
+  min-width: 52px;
+  color: #999999;
+}
+
+.my-trip__list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.my-trip__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #eeeeee;
+}
+.my-trip__list-total {
+  font-weight: bold;
+}
+
+.my-trip__bar {
+  height: 12px;
+  background: #ffffff;
+  border: 1px solid #666666;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.my-trip__bar div {
+  height: 100%;
+  background: #4df0f6;
+}
+
+.my-trip__calendar {
+  margin: 8px 0 24px;
+}
+
+@media (max-width: 720px) {
+  .my-trip__grid {
+    grid-template-columns: 1fr;
+  }
+  .my-trip__summary {
+    flex-direction: column;
+  }
+  .my-trip__summary img,
+  .my-trip__summary .trip-card__placeholder {
+    width: 100%;
+  }
+}

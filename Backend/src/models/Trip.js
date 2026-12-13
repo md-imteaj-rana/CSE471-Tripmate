@@ -89,6 +89,49 @@ const tripSchema = new mongoose.Schema(
       type: { type: String, default: '', trim: true },
       summary: { type: String, default: '', trim: true },
     },
+    // Private logistics: returned only to the host and accepted participants (F14 - Member 4 display).
+    privateDetails: {
+      transport: {
+        mode: { type: String, default: '', trim: true },
+        departureCity: { type: String, default: '', trim: true },
+        departureAt: { type: Date, default: null },
+        meetingPoint: { type: String, default: '', trim: true },
+        returnAt: { type: Date, default: null },
+        note: { type: String, default: '', trim: true, maxlength: 1000 },
+      },
+      accommodation: {
+        name: { type: String, default: '', trim: true },
+        location: { type: String, default: '', trim: true },
+        checkInAt: { type: Date, default: null },
+        checkOutAt: { type: Date, default: null },
+        roomType: { type: String, default: '', trim: true },
+        note: { type: String, default: '', trim: true, maxlength: 1000 },
+      },
+      paymentInstructions: { type: String, default: '', trim: true, maxlength: 1000 },
+    },
+    // Day-by-day plan (shape from the shared contract; Member 2 owns editing in F7).
+    itinerary: {
+      type: [
+        {
+          _id: false,
+          date: { type: Date, default: null },
+          dayLabel: { type: String, default: '', trim: true },
+          activities: {
+            type: [
+              {
+                _id: false,
+                title: { type: String, required: true, trim: true },
+                startTime: { type: String, default: '', trim: true },
+                location: { type: String, default: '', trim: true },
+                notes: { type: String, default: '', trim: true },
+              },
+            ],
+            default: [],
+          },
+        },
+      ],
+      default: [],
+    },
     // Member 4 (F13: Budget Calculator) - embedded budget, no separate collection.
     // estimatedTotal / estimatedPerPerson are calculated by the backend (utils/budgetCalculator.js).
     budget: {
