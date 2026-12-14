@@ -398,3 +398,17 @@ export async function saveTripItinerary(tripId, itinerary) {
   }
   return result;
 }
+
+// ---- Trip Date & Holiday Checker (Member 2 - F8) ----
+
+export async function checkTripHolidays(startDate, endDate, country = 'BD') {
+  const params = new URLSearchParams({ startDate, endDate, country });
+  const response = await fetch(`/api/trips/holidays/check?${params.toString()}`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to check public holidays.');
+  }
+  return result.data;
+}
