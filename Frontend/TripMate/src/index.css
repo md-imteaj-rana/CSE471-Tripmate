@@ -1247,3 +1247,54 @@ body:has(.modal[open]) {
     justify-self: start;
   }
 }
+
+/* Collaborative Trip Itinerary Management (Member 2 - F7) */
+.itinerary-days {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.itinerary-day-card {
+  background-color: #F3F0F0;
+  border: 1px solid #D8D3D3;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itinerary-day-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.itinerary-activities {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itinerary-activity-row {
+  background-color: #FFFFFF;
+  border: 1px solid #CCCCCC;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itinerary-activity-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .itinerary-day-header {
+    grid-template-columns: 1fr;
+  }
+}

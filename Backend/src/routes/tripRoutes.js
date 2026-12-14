@@ -14,6 +14,10 @@ import {
   getTripBudget,
   saveTripBudget,
 } from '../controllers/budgetController.js';
+import {
+  getTripItinerary,
+  saveTripItinerary,
+} from '../controllers/itineraryController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
@@ -26,6 +30,10 @@ router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
 router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
 router.get('/:tripId/budget', requireAuth, requireRole('student', 'admin'), getTripBudget);
 router.put('/:tripId/budget', requireAuth, requireRole('student', 'admin'), saveTripBudget);
+
+// Collaborative Trip Itinerary Management (Member 2 - F7)
+router.get('/:tripId/itinerary', requireAuth, requireRole('student', 'admin'), getTripItinerary);
+router.put('/:tripId/itinerary', requireAuth, requireRole('student', 'admin'), saveTripItinerary);
 
 // Trip Management (Member 2 - F6) — Host-only lifecycle & edit actions
 router.put('/:tripId', requireAuth, requireRole('student', 'admin'), updateTrip);
