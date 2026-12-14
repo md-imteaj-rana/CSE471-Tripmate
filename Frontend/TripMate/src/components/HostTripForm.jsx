@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createTrip } from '../api/tripApi';
 import { toApiBudget, validateItems } from '../utils/budget';
 import BudgetEditor from './BudgetEditor';
+import HolidayCheckBox from './HolidayCheckBox';
 import Loading from './Loading';
 
 const DESTINATIONS = [
@@ -371,6 +372,9 @@ export default function HostTripForm({ onTripCreated }) {
           </div>
         </div>
       </div>
+
+      {/* Trip Date & Public Holiday Checker (Member 2 - F8) */}
+      <HolidayCheckBox startAt={form.startAt} endAt={form.endAt} />
 
       {/* Optional Transport, Accommodation & Rules Section */}
       <fieldset className="details-fieldset">

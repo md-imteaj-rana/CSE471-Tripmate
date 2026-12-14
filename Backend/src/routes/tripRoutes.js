@@ -18,6 +18,7 @@ import {
   getTripItinerary,
   saveTripItinerary,
 } from '../controllers/itineraryController.js';
+import { checkTripHolidays } from '../controllers/holidayController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
@@ -25,6 +26,9 @@ const router = Router();
 // Protected routes: require authenticated active user (student or admin)
 router.get('/', requireAuth, requireRole('student', 'admin'), getTrips);
 router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
+
+// Trip Date & Holiday Checker (Member 2 - F8)
+router.get('/holidays/check', requireAuth, requireRole('student', 'admin'), checkTripHolidays);
 
 // Budget & Expense Calculator (Member 4 - F13)
 router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
