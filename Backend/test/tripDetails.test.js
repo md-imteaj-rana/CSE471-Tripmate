@@ -187,6 +187,70 @@ test('public trip details API', { skip: !uri && 'Set TRIPMATE_TEST_MONGO_URI' },
     await api('join-requests', 409, 'withdrawn', { tripId });
   });
 
+  await t.test('destination search authenticates, filters and converts GeoJSON without storing results', async (subtest) => {
+    const search = 'trips/destinations?q=Sylhet';
+    await api(search, 401, '');
+    await api(search, 403, 'blocked');
+    await api('trips/destinations?q=%20', 400);
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    subtest.mock.method(globalThis, 'fetch', async (url, options) => {
+      if (typeof url === 'string' && url.startsWith('http://127.0.0.1:')) return realFetch(url, options);
+      calls++;
+      if (url.searchParams.get('q') === 'Unknown, Bangladesh') return Response.json({ features: [] });
+      if (url.searchParams.get('q') !== 'Sylhet, Bangladesh') return new Response('', { status: 502 });
+      const point = {
+        properties: { name: 'Sylhet', country: 'Bangladesh', osm_id: 123 },
+        geometry: { type: 'Point', coordinates: [91.87, 24.9] },
+      };
+      return Response.json({ features: [
+        point, { ...point, properties: { name: 'Sylhet', country: 'Other' } },
+        { ...point, geometry: { type: 'Point', coordinates: [200, 2] } },
+      ] });
+    });
+    assert.deepEqual(await api(search, 200), [
+      { name: 'Sylhet', address: 'Sylhet, Bangladesh', latitude: 24.9, longitude: 91.87 },
+    ]);
+    await api(search, 200);
+    assert.equal(calls, 1);
+    assert.deepEqual(await api('trips/destinations?q=Unknown', 200), []);
+    await api('trips/destinations?q=Offline', 503);
+    assert.equal((await Trip.findById(tripId)).destination.latitude, undefined);
+  });
+
+  await t.test('host pins survive create, public read and edit, and clear on removal or rename', async () => {
+    const destination = {
+      name: 'Sylhet', country: 'Bangladesh', address: 'Sylhet, Bangladesh',
+      latitude: 24.9, longitude: 91.87,
+    };
+    const body = {
+      title: 'Map test', description: 'Visit Sylhet', maxParticipants: 3, status: 'upcoming',
+      startAt: '2099-09-02', endAt: '2099-09-03', registrationDeadline: '2099-09-01',
+      destination: { ...destination, name: '  Sylhet ', address: 'Sylhet,   Bangladesh', geometry: {} },
+    };
+    await api('trips', 400, 'host', { ...body, destination: { name: 'X', longitude: 4 } });
+    const created = await api('trips', 201, 'host', body);
+    const detail = 'trips/' + created._id;
+    const edit = (values, expected = 200, uid = 'host') => api(detail, expected, uid, values, 'PUT');
+    assert.deepEqual(created.destination, destination);
+    assert.deepEqual((await Trip.findById(created._id).lean()).destination, destination);
+    await edit({ destination: 'Dhaka' }, 403, 'student');
+    await edit({ destination: { ...destination, latitude: 91 } }, 400);
+    await edit({ title: 'New title' });
+    await edit({ destination: 'Sylhet' });
+    assert.deepEqual((await api(detail, 200)).destination, destination);
+    await edit({ destination: { name: 'Sylhet', latitude: null, longitude: null } });
+    assert.deepEqual((await api(detail, 200)).destination, { name: 'Sylhet', country: 'Bangladesh' });
+    await edit({ destination });
+    assert.deepEqual((await api(detail, 200)).destination, destination);
+    await edit({ destination: { name: 'Sylhet', latitude: 0, longitude: 0 } });
+    assert.deepEqual((await api(detail, 200)).destination, {
+      name: 'Sylhet', country: 'Bangladesh', latitude: 0, longitude: 0,
+    });
+    await edit({ destination: 'Dhaka' });
+    assert.deepEqual((await api(detail, 200)).destination, { name: 'Dhaka', country: 'Bangladesh' });
+  });
+
   await t.test('a failed count returns an error instead of zero confirmed seats', async (subtest) => {
     subtest.mock.method(TripParticipant, 'aggregate', async () => { throw new Error('Count failed'); });
     await api(path, 500);

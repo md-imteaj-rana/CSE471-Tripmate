@@ -95,6 +95,19 @@ export async function createUniversity(data) {
 
 // ---- Trips (Member 1 F1 Discovery + Member 2 F5 Creation) ----
 
+// Member 1 F3 — public destination only, never private logistics.
+export async function searchDestinations(name, country) {
+  const query = new URLSearchParams({ q: name, country });
+  const response = await fetch(`/api/trips/destinations?${query}`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Location search is temporarily unavailable.');
+  }
+  return result.data;
+}
+
 export async function createTrip(tripData) {
   const response = await fetch('/api/trips', {
     method: 'POST',

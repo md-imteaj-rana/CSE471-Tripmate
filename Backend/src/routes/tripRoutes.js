@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { searchDestinations } from '../controllers/destinationController.js';
 import {
   cancelTrip,
   createTrip,
@@ -26,6 +27,7 @@ const router = Router();
 // Protected routes: require authenticated active user (student or admin)
 router.get('/', requireAuth, requireRole('student', 'admin'), getTrips);
 router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
+router.get('/destinations', requireAuth, requireRole('student', 'admin'), searchDestinations);
 
 // Trip Date & Holiday Checker (Member 2 - F8)
 router.get('/holidays/check', requireAuth, requireRole('student', 'admin'), checkTripHolidays);

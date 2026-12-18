@@ -4,6 +4,7 @@ import TripParticipant from '../models/TripParticipant.js';
 import '../models/User.js';
 import '../models/University.js';
 import { buildBudget } from '../utils/budgetCalculator.js';
+import { buildDestination } from '../utils/destination.js';
 import { countAccepted, findScheduleConflict } from '../utils/tripRules.js';
 import { sanitizePrivateDetails } from '../utils/myTrips.js';
 import { emitTripsChanged } from '../config/socket.js';
@@ -147,13 +148,12 @@ export async function createTrip(req, res, next) {
       budget,
     } = req.body;
 
-    const destinationName =
-      typeof destination === 'string' ? destination.trim() : destination?.name?.trim();
+    const location = buildDestination(destination);
+    if (location.error) return res.status(400).json({ success: false, message: location.error });
 
     if (
       !title?.trim() ||
       !description?.trim() ||
-      !destinationName ||
       !startAt ||
       !endAt ||
       !registrationDeadline ||
@@ -228,10 +228,7 @@ export async function createTrip(req, res, next) {
       description: description.trim(),
       coverImageUrl: coverImageUrl || '',
       tripType: tripType || 'leisure',
-      destination: {
-        name: destinationName,
-        country: destination?.country || 'Bangladesh',
-      },
+      destination: location.destination,
       startAt: startDate,
       endAt: endDate,
       registrationDeadline: deadlineDate,
@@ -413,6 +410,7 @@ export async function getTripById(req, res, next) {
     const trip = await Trip.findById(tripId)
       .select(
         'hostId title description coverImageUrl tripType destination.name destination.country ' +
+          'destination.address destination.latitude destination.longitude ' +
           'startAt endAt registrationDeadline maxParticipants status registrationOpen ' +
           'registrationClosedAt cancellationReason rules transportPreview.mode transportPreview.summary ' +
           'accommodationPreview.type accommodationPreview.summary budget.currency budget.items.category ' +
@@ -515,14 +513,10 @@ export async function updateTrip(req, res, next) {
     const nextTitle = title !== undefined ? String(title).trim() : trip.title;
     const nextDescription =
       description !== undefined ? String(description).trim() : trip.description;
-    const nextDestinationName =
-      destination !== undefined
-        ? typeof destination === 'string'
-          ? destination.trim()
-          : String(destination?.name || '').trim()
-        : trip.destination?.name;
+    const location = destination === undefined ? null : buildDestination(destination, trip.destination);
+    if (location?.error) return res.status(400).json({ success: false, message: location.error });
 
-    if (!nextTitle || !nextDescription || !nextDestinationName) {
+    if (!nextTitle || !nextDescription) {
       return res.status(400).json({
         success: false,
         message: 'Trip title, description, and destination are required.',
@@ -598,13 +592,7 @@ export async function updateTrip(req, res, next) {
     trip.description = nextDescription;
     if (coverImageUrl !== undefined) trip.coverImageUrl = String(coverImageUrl || '');
     if (tripType !== undefined) trip.tripType = tripType;
-    trip.destination = {
-      name: nextDestinationName,
-      country:
-        typeof destination === 'object' && destination?.country
-          ? String(destination.country).trim()
-          : trip.destination?.country || 'Bangladesh',
-    };
+    if (location) trip.destination = location.destination;
     trip.startAt = startDate;
     trip.endAt = endDate;
     trip.registrationDeadline = deadlineDate;
