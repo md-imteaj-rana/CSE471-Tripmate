@@ -1,0 +1,73 @@
+.destination-weather {
+  container-type: inline-size;
+}
+
+.destination-weather p + p,
+.destination-weather p + .weather-days,
+.destination-weather small,
+.weather-days + button {
+  margin-top: 12px;
+}
+
+.destination-weather small {
+  display: block;
+  font-size: 14px;
+}
+
+.destination-weather a {
+  color: #005ea8;
+  text-underline-offset: 3px;
+}
+
+.weather-days {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weather-days li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 100px;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  background: white;
+  border-radius: 12px;
+}
+
+.weather-days time,
+.weather-days strong {
+  color: #4a4646;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-days time {
+  font-weight: bold;
+}
+
+.weather-days span {
+  display: block;
+  font-size: 15px;
+}
+
+.weather-days li > div:last-child {
+  text-align: right;
+}
+
+.weather-retry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@container (max-width: 410px) {
+  .weather-days li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weather-days li > div:first-child {
+    grid-column: 1 / -1;
+  }
+}

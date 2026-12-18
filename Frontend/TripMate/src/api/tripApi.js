@@ -160,6 +160,18 @@ export async function getTripById(tripId) {
   return result.data;
 }
 
+export async function getTripWeather(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/weather`, {
+    headers: await getAuthHeaders(),
+    cache: 'no-store',
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data?.status) {
+    throw new Error(result?.message || 'Could not load the forecast.');
+  }
+  return result.data;
+}
+
 // ---- Budget & Expense Calculator (Member 4 - F13) ----
 
 export async function getTripBudget(tripId) {

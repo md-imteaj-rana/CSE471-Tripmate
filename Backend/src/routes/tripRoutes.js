@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { searchDestinations } from '../controllers/destinationController.js';
+import { getTripWeather } from '../controllers/weatherController.js';
 import {
   cancelTrip,
   createTrip,
@@ -28,6 +29,7 @@ const router = Router();
 router.get('/', requireAuth, requireRole('student', 'admin'), getTrips);
 router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
 router.get('/destinations', requireAuth, requireRole('student', 'admin'), searchDestinations);
+router.get('/:tripId/weather', requireAuth, requireRole('student', 'admin'), getTripWeather);
 
 // Trip Date & Holiday Checker (Member 2 - F8)
 router.get('/holidays/check', requireAuth, requireRole('student', 'admin'), checkTripHolidays);

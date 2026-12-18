@@ -251,6 +251,83 @@ test('public trip details API', { skip: !uri && 'Set TRIPMATE_TEST_MONGO_URI' },
     assert.deepEqual((await api(detail, 200)).destination, { name: 'Dhaka', country: 'Bangladesh' });
   });
 
+  await t.test('weather enforces trip visibility, uses stored pins and never writes forecasts', async (subtest) => {
+    const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    const target = await Trip.create({
+      hostId: host._id, title: 'Forecast', description: 'Day trip', status: 'draft',
+      startAt: day(1), endAt: day(2), registrationDeadline: day(0), maxParticipants: 5,
+      destination: { name: 'Beach', latitude: 21.44, longitude: 91.98 },
+    });
+    const weather = 'trips/' + target._id + '/weather';
+    const realFetch = globalThis.fetch;
+    const calls = [];
+    subtest.mock.method(globalThis, 'fetch', async (url, options) => {
+      if (typeof url === 'string' && url.startsWith('http://127.0.0.1:')) return realFetch(url, options);
+      calls.push(url);
+      return Response.json({ daily: {
+        time: [day(0), day(1), day(2)], weather_code: [3, 2, 0],
+        temperature_2m_max: [31, 30, 28], temperature_2m_min: [20, 19, 17],
+        precipitation_probability_max: [80, 25, 0],
+      } });
+    });
+    await api(weather, 401, '');
+    await api(weather, 403, 'blocked');
+    await api('trips/invalid/weather', 400);
+    await api('trips/' + new mongoose.Types.ObjectId() + '/weather', 404);
+    await api(weather, 404);
+    assert.equal(calls.length, 0);
+    const before = await Trip.findById(target._id).lean();
+    const forecast = await api(weather + '?latitude=1&longitude=2', 200, 'host');
+    assert.equal(forecast.approximate, false);
+    assert.deepEqual(forecast.days.map((item) => item.date), [day(1), day(2)]);
+    assert.equal(forecast.days[1].precipitation, 0);
+    assert.equal(calls[0].origin, 'https://api.open-meteo.com');
+    assert.equal(calls[0].searchParams.get('latitude'), '21.44');
+    assert.equal(calls[0].searchParams.get('longitude'), '91.98');
+    assert.equal(calls[0].searchParams.get('timezone'), 'auto');
+    assert.deepEqual(await api(weather, 200, 'admin'), forecast);
+    assert.deepEqual(await Trip.findById(target._id).lean(), before);
+    await Trip.updateOne({ _id: target._id }, { status: 'upcoming' });
+    assert.deepEqual(await api(weather, 200), forecast);
+    assert.equal(calls.length, 1);
+    await Trip.updateOne({ _id: target._id }, { startAt: day(40), endAt: day(42) });
+    assert.equal((await api(weather, 200)).status, 'too_early');
+    assert.equal(calls.length, 1);
+  });
+
+  await t.test('weather handles ambiguous places, geocoder fallback and provider outages', async (subtest) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const target = await Trip.create({
+      hostId: host._id, title: 'Older trip', description: 'Visit', status: 'upcoming',
+      startAt: today, endAt: today, registrationDeadline: today, maxParticipants: 5,
+      destination: { name: 'Ambiguous' },
+    });
+    const weather = 'trips/' + target._id + '/weather';
+    const realFetch = globalThis.fetch;
+    let attempts = 0;
+    subtest.mock.method(globalThis, 'fetch', async (url, options) => {
+      if (typeof url === 'string' && url.startsWith('http://127.0.0.1:')) return realFetch(url, options);
+      if (url.hostname === 'api.open-meteo.com') {
+        if (++attempts === 1) return new Response('', { status: 502 });
+        return Response.json({ daily: { time: [today], weather_code: [61] } });
+      }
+      const name = url.searchParams.get('q').split(',')[0];
+      const feature = {
+        properties: { name, country: 'Bangladesh' },
+        geometry: { type: 'Point', coordinates: [90, 23] },
+      };
+      return Response.json({ features: name === 'Ambiguous' ? [feature, feature] : [feature] });
+    });
+    assert.equal((await api(weather, 200)).status, 'no_location');
+    assert.equal(attempts, 0);
+    await Trip.updateOne({ _id: target._id }, { 'destination.name': 'Unique' });
+    await api(weather, 503);
+    const forecast = await api(weather, 200);
+    assert.equal(forecast.approximate, true);
+    assert.equal(forecast.days[0].code, 61);
+    assert.equal((await Trip.findById(target._id)).destination.latitude, undefined);
+  });
+
   await t.test('a failed count returns an error instead of zero confirmed seats', async (subtest) => {
     subtest.mock.method(TripParticipant, 'aggregate', async () => { throw new Error('Count failed'); });
     await api(path, 500);

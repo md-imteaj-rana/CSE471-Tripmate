@@ -26,12 +26,8 @@ async function findPlaces(name, country) {
   return places;
 }
 
-export async function searchDestinations(req, res) {
-  const name = cleanText(req.query.q);
-  const country = cleanText(req.query.country ?? 'Bangladesh');
-  if (!name || name.length > 150 || !country || country.length > 100) {
-    return res.status(400).json({ success: false, message: 'Enter a valid destination and country.' });
-  }
+// Share the map lookup with weather for older trips without a saved pin.
+export async function getDestinationMatches(name, country) {
   const key = JSON.stringify([name, country]).toLowerCase();
   let entry = cache.get(key);
   if (!entry || entry.expires <= Date.now()) {
@@ -40,9 +36,22 @@ export async function searchDestinations(req, res) {
     cache.set(key, entry);
   }
   try {
-    res.json({ success: true, data: await entry.places });
-  } catch {
+    return await entry.places;
+  } catch (error) {
     cache.delete(key);
+    throw error;
+  }
+}
+
+export async function searchDestinations(req, res) {
+  const name = cleanText(req.query.q);
+  const country = cleanText(req.query.country ?? 'Bangladesh');
+  if (!name || name.length > 150 || !country || country.length > 100) {
+    return res.status(400).json({ success: false, message: 'Enter a valid destination and country.' });
+  }
+  try {
+    res.json({ success: true, data: await getDestinationMatches(name, country) });
+  } catch {
     res.status(503).json({ success: false, message: 'Location search is temporarily unavailable.' });
   }
 }

@@ -2,11 +2,8 @@ import { useRef, useState } from 'react';
 import { createTrip } from '../api/tripApi';
 import { toApiBudget, validateItems } from '../utils/budget';
 import BudgetEditor from './BudgetEditor';
-<<<<<<< HEAD
 import { DestinationPicker } from './DestinationLocation';
-=======
 import HolidayCheckBox from './HolidayCheckBox';
->>>>>>> 3d65776514f3d1103cd33060a4f19117401d5bab
 import Loading from './Loading';
 
 const DESTINATIONS = [
@@ -379,17 +376,15 @@ export default function HostTripForm({ onTripCreated }) {
         </div>
       </div>
 
-<<<<<<< HEAD
       <DestinationPicker
         key={form.destinationName}
         name={form.destinationName}
         pin={form.pin}
         onChange={(pin) => updateField('pin', pin)}
       />
-=======
+
       {/* Trip Date & Public Holiday Checker (Member 2 - F8) */}
       <HolidayCheckBox startAt={form.startAt} endAt={form.endAt} />
->>>>>>> 3d65776514f3d1103cd33060a4f19117401d5bab
 
       {/* Optional Transport, Accommodation & Rules Section */}
       <fieldset className="details-fieldset">

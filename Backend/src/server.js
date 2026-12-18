@@ -1,4 +1,5 @@
 import './config/env.js';
+import { once } from 'node:events';
 import http from 'http';
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
@@ -35,20 +36,47 @@ function watchTripChanges(model) {
   }
 }
 
+async function tripMateIsRunning() {
+  try {
+    const response = await fetch(`http://127.0.0.1:${PORT}/api/health`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) return false;
+    const health = await response.json();
+    return health.success === true && health.message === 'TripMate API is running' &&
+      health.database === 'connected';
+  } catch {
+    return false;
+  }
+}
+
 async function startServer() {
   try {
+    // Reserve the API port before a second launch can open database connections.
+    const starting = (_req, res) => res.writeHead(503).end('TripMate is starting.');
+    server = http.createServer(starting);
+    await once(server.listen(PORT), 'listening');
+
     await connectDB();
     await ensureDefaultUniversities();
-
-    server = http.createServer(app);
+    server.off('request', starting);
+    server.on('request', app);
     initSocket(server);
     watchTripChanges(Trip);
     watchTripChanges(TripParticipant);
 
-    server.listen(PORT, () => {
-      console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-    });
+    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   } catch (error) {
+    if (error.code === 'EADDRINUSE' && !server?.listening) {
+      if (process.env.NODE_ENV === 'development' && await tripMateIsRunning()) {
+        console.log(`TripMate is already running on port ${PORT}. Keep the original server. If this terminal is watching for changes, press Ctrl+C here.`);
+        return;
+      }
+      console.error(`Port ${PORT} is in use. Check the existing listener before starting TripMate again.`);
+      process.exitCode = 1;
+      return;
+    }
     console.error('Failed to start server:', error.message);
     process.exit(1);
   }
