@@ -5,6 +5,7 @@ import AppShell from '../components/AppShell';
 import HostTripForm from '../components/HostTripForm';
 import ManageTripPanel from '../components/ManageTripPanel';
 import TripBudgetPanel from '../components/TripBudgetPanel';
+import TripItineraryPanel from '../components/TripItineraryPanel';
 import Loading from '../components/Loading';
 import { useTripsRealtime } from '../hooks/useTripsRealtime';
 import { formatMoney } from '../utils/budget';
@@ -21,6 +22,7 @@ export default function HostTripPage() {
   const [revision, setRevision] = useState(0);
   const [openBudgetId, setOpenBudgetId] = useState(null);
   const [openManageId, setOpenManageId] = useState(null);
+  const [openItineraryId, setOpenItineraryId] = useState(null);
 
   const refresh = useCallback(() => {
     setError('');
@@ -147,6 +149,17 @@ export default function HostTripPage() {
 
                 <button
                   type="button"
+                  className={`nav-btn ${openItineraryId === trip._id ? 'nav-btn--active' : ''}`}
+                  aria-expanded={openItineraryId === trip._id}
+                  onClick={() =>
+                    setOpenItineraryId(openItineraryId === trip._id ? null : trip._id)
+                  }
+                >
+                  {openItineraryId === trip._id ? 'Hide Itinerary' : 'Itinerary'}
+                </button>
+
+                <button
+                  type="button"
                   className="nav-btn"
                   aria-expanded={openBudgetId === trip._id}
                   onClick={() => setOpenBudgetId(openBudgetId === trip._id ? null : trip._id)}
@@ -172,6 +185,8 @@ export default function HostTripPage() {
                   onTripUpdated={handleTripUpdated}
                 />
               )}
+
+              {openItineraryId === trip._id && <TripItineraryPanel trip={trip} />}
 
               {openBudgetId === trip._id && (
                 <TripBudgetPanel trip={trip} onBudgetSaved={handleBudgetSaved} />

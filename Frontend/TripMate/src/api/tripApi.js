@@ -382,3 +382,46 @@ export async function addTripToGoogleCalendar(tripId, accessToken) {
   }
   return result;
 }
+
+// ---- Collaborative Trip Itinerary Management (Member 2 - F7) ----
+
+export async function getTripItinerary(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/itinerary`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to load trip itinerary.');
+  }
+  return result.data;
+}
+
+export async function saveTripItinerary(tripId, itinerary) {
+  const response = await fetch(`/api/trips/${tripId}/itinerary`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ itinerary }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to save trip itinerary.');
+  }
+  return result;
+}
+
+// ---- Trip Date & Holiday Checker (Member 2 - F8) ----
+
+export async function checkTripHolidays(startDate, endDate, country = 'BD') {
+  const params = new URLSearchParams({ startDate, endDate, country });
+  const response = await fetch(`/api/trips/holidays/check?${params.toString()}`, {
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok) {
+    throw new Error(result.message || 'Failed to check public holidays.');
+  }
+  return result.data;
+}

@@ -7,6 +7,7 @@ import {
   updateTrip,
   updateTripStatus,
 } from '../api/tripApi';
+import HolidayCheckBox from './HolidayCheckBox';
 
 function toDateInputValue(value) {
   if (!value) return '';
@@ -517,6 +518,8 @@ export default function ManageTripPanel({ trip, onTripUpdated }) {
               />
             </div>
           </div>
+
+          <HolidayCheckBox startAt={form.startAt} endAt={form.endAt} />
 
           <div className="form-actions">
             <button

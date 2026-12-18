@@ -1247,3 +1247,102 @@ body:has(.modal[open]) {
     justify-self: start;
   }
 }
+
+/* Collaborative Trip Itinerary Management (Member 2 - F7) */
+.itinerary-days {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.itinerary-day-card {
+  background-color: #F3F0F0;
+  border: 1px solid #D8D3D3;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itinerary-day-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.itinerary-activities {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itinerary-activity-row {
+  background-color: #FFFFFF;
+  border: 1px solid #CCCCCC;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itinerary-activity-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .itinerary-day-header {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Trip Date & Holiday Checker (Member 2 - F8) */
+.holiday-box {
+  background-color: #F3F0F0;
+  border: 1px solid #666666;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #4A4646;
+}
+
+.holiday-box--overlap {
+  background-color: #E8FBFD;
+  border-color: #0088FF;
+}
+
+.holiday-box--clear {
+  background-color: #EDF7ED;
+  border-color: #2E7D32;
+  color: #1B5E20;
+}
+
+.holiday-box--fallback {
+  background-color: #F3F0F0;
+  border-style: dashed;
+}
+
+.holiday-box__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.holiday-list {
+  margin: 8px 0 6px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.holiday-box__note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #686363;
+}
