@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createTrip } from '../api/tripApi';
 import { toApiBudget, validateItems } from '../utils/budget';
 import BudgetEditor from './BudgetEditor';
+import { DestinationPicker } from './DestinationLocation';
 import Loading from './Loading';
 
 const DESTINATIONS = [
@@ -19,6 +20,7 @@ const INITIAL_FORM = {
   title: '',
   description: '',
   destinationName: '',
+  pin: null,
   startAt: '',
   endAt: '',
   registrationDeadline: '',
@@ -43,7 +45,7 @@ export default function HostTripForm({ onTripCreated }) {
   const fileInputRef = useRef(null);
 
   function updateField(name, value) {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value, ...(name === 'destinationName' && { pin: null }) }));
     setError('');
   }
 
@@ -113,6 +115,7 @@ export default function HostTripForm({ onTripCreated }) {
         destination: {
           name: form.destinationName.trim(),
           country: 'Bangladesh',
+          ...form.pin,
         },
         startAt: form.startAt,
         endAt: form.endAt,
@@ -371,6 +374,13 @@ export default function HostTripForm({ onTripCreated }) {
           </div>
         </div>
       </div>
+
+      <DestinationPicker
+        key={form.destinationName}
+        name={form.destinationName}
+        pin={form.pin}
+        onChange={(pin) => updateField('pin', pin)}
+      />
 
       {/* Optional Transport, Accommodation & Rules Section */}
       <fieldset className="details-fieldset">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getTripById } from '../api/tripApi';
 import AppShell from '../components/AppShell';
+import DestinationLocation from '../components/DestinationLocation';
 import JoinRequestButton from '../components/JoinRequestButton';
 import { useAuth } from '../context/authHelpers';
 import Loading from '../components/Loading';
@@ -263,6 +264,7 @@ function TripDetails({ tripId }) {
         <TripOverview trip={trip} />
         <TripSummary trip={trip} onRefresh={refresh} />
         <div className="trip-sections">
+          <DestinationLocation destination={trip.destination} />
           <TripHost host={trip.hostSummary} />
           <TripPlan trip={trip} />
         </div>

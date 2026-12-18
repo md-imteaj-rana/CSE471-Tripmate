@@ -1,0 +1,55 @@
+.destination-location {
+  min-width: 0;
+  grid-column: 1 / -1;
+  line-height: 1.45;
+}
+
+.location-content,
+.location-matches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  width: 100%;
+}
+
+.location-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.location-row a,
+.location-matches a {
+  color: #005ea8;
+  text-underline-offset: 3px;
+}
+
+.location-matches button {
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 12px;
+  text-align: left;
+  padding: 10px 14px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.location-matches button:hover {
+  border-color: #0088ff;
+}
+
+.location-map {
+  width: 100%;
+  height: clamp(240px, 35vw, 340px);
+  border-radius: 12px;
+  isolation: isolate;
+}
+
+/* Map tiles in Manage Trip must not inherit the cover photo styles. */
+.trip-card .location-map img {
+  border-radius: 0;
+  background: transparent;
+  object-fit: fill;
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DestinationPicker } from './DestinationLocation';
 import {
   cancelTrip,
   publishTrip,
@@ -37,6 +38,7 @@ export default function ManageTripPanel({ trip, onTripUpdated }) {
     title: trip.title || '',
     description: trip.description || '',
     destinationName: trip.destination?.name || '',
+    pin: trip.destination,
     startAt: toDateInputValue(trip.startAt),
     endAt: toDateInputValue(trip.endAt),
     registrationDeadline: toDateInputValue(trip.registrationDeadline),
@@ -58,7 +60,7 @@ export default function ManageTripPanel({ trip, onTripUpdated }) {
   const isLocked = trip.status === 'completed' || trip.status === 'cancelled';
 
   function updateField(name, value) {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value, ...(name === 'destinationName' && { pin: null }) }));
     setError('');
   }
 
@@ -122,6 +124,9 @@ export default function ManageTripPanel({ trip, onTripUpdated }) {
         destination: {
           name: form.destinationName.trim(),
           country: trip.destination?.country || 'Bangladesh',
+          latitude: form.pin?.latitude ?? null,
+          longitude: form.pin?.longitude ?? null,
+          address: form.pin?.address,
         },
         startAt: form.startAt,
         endAt: form.endAt,
@@ -343,6 +348,14 @@ export default function ManageTripPanel({ trip, onTripUpdated }) {
                 onChange={(e) => updateField('destinationName', e.target.value)}
               />
             </div>
+
+            <DestinationPicker
+              key={form.destinationName}
+              name={form.destinationName}
+              country={trip.destination?.country}
+              pin={form.pin}
+              onChange={(pin) => updateField('pin', pin)}
+            />
 
             <div className="stacked-field">
               <label htmlFor={`edit-start-${trip._id}`}>Start Date *</label>

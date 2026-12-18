@@ -39,6 +39,15 @@ const tripSchema = new mongoose.Schema(
         default: 'Bangladesh',
         trim: true,
       },
+      address: { type: String, trim: true, maxlength: 500 },
+      latitude: {
+        type: Number, min: -90, max: 90,
+        required() { return this.destination?.longitude != null; },
+      },
+      longitude: {
+        type: Number, min: -180, max: 180,
+        required() { return this.destination?.latitude != null; },
+      },
     },
     startAt: {
       type: Date,

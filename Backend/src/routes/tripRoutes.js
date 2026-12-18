@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { searchDestinations } from '../controllers/destinationController.js';
 import {
   cancelTrip,
   createTrip,
@@ -21,6 +22,7 @@ const router = Router();
 // Protected routes: require authenticated active user (student or admin)
 router.get('/', requireAuth, requireRole('student', 'admin'), getTrips);
 router.post('/', requireAuth, requireRole('student', 'admin'), createTrip);
+router.get('/destinations', requireAuth, requireRole('student', 'admin'), searchDestinations);
 
 // Budget & Expense Calculator (Member 4 - F13)
 router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
