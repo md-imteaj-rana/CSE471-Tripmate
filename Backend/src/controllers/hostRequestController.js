@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 import AttendeePayment from '../models/AttendeePayment.js';
-import Notification from '../models/Notification.js';
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 import { emitTripsChanged } from '../config/socket.js';
+import { notifyUser } from '../utils/notify.js';
 import { countAccepted, findScheduleConflict } from '../utils/tripRules.js';
 
 const REQUEST_STATUSES = ['pending', 'accepted', 'rejected', 'withdrawn'];
@@ -68,21 +68,19 @@ async function loadRequestForHost(req, res) {
 }
 
 async function notifyApplicant(request, trip, hostId, decision) {
-  try {
-    await Notification.create({
-      recipientId: request.userId,
-      actorId: hostId,
-      tripId: trip._id,
-      type: decision === 'accepted' ? 'join_request_accepted' : 'join_request_rejected',
-      title: decision === 'accepted' ? 'Join request accepted' : 'Join request declined',
-      message:
-        decision === 'accepted'
-          ? `You're in! The host accepted your request to join "${trip.title}".`
-          : `The host declined your request to join "${trip.title}".`,
-    });
-  } catch (error) {
-    console.warn('Could not save join decision notification:', error.message);
-  }
+  const accepted = decision === 'accepted';
+  await notifyUser({
+    recipientId: request.userId,
+    actorId: hostId,
+    tripId: trip._id,
+    type: accepted ? 'join_request_accepted' : 'join_request_rejected',
+    title: accepted ? 'Join request accepted' : 'Join request declined',
+    message: accepted
+      ? `You're in! The host accepted your request to join "${trip.title}".`
+      : `The host declined your request to join "${trip.title}".`,
+    link: accepted ? `/my-trips/${trip._id}` : '/my-requests',
+    email: true,
+  });
 }
 
 // GET /api/join-requests/hosting — Requests sent to the logged-in host's trips (Member 3 - F10)

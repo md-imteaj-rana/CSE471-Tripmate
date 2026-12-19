@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/authHelpers';
 import Loading from './Loading';
+import NotificationBell from './NotificationBell';
 
 export default function AppShell({
   children,
@@ -90,15 +91,7 @@ export default function AppShell({
               </button>
             )}
 
-            <button
-              type="button"
-              className="nav-btn nav-btn--icon nav-btn--planned"
-              aria-label="Notifications (Module 3)"
-              title="Notifications will be enabled in Module 3"
-              disabled
-            >
-              🔔
-            </button>
+            <NotificationBell />
 
             <button
               type="button"
@@ -120,9 +113,8 @@ export default function AppShell({
 
             <button
               type="button"
-              className="nav-btn nav-btn--planned"
-              title="Chats will be enabled in Module 3"
-              disabled
+              className={`nav-btn ${location.pathname.startsWith('/chats') ? 'nav-btn--active' : ''}`}
+              onClick={() => navigate('/chats')}
             >
               Chats
             </button>

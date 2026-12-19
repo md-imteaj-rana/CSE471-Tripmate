@@ -159,6 +159,10 @@ export default function MyTripDetailsPage() {
           : 'You are an accepted participant in this trip. The following information is available only to the trip host and accepted participants.'}
       </div>
 
+      <Link to={`/chats/${trip._id}`} className="nav-btn auth-link-btn" style={{ marginBottom: 16 }}>
+        Open Group Chat
+      </Link>
+
       {trip.status === 'cancelled' && (
         <div className="alert alert--error" role="alert">
           This trip was cancelled{trip.cancellationReason ? `: ${trip.cancellationReason}` : '.'}

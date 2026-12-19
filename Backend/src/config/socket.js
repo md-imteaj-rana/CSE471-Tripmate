@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { verifyFirebaseToken } from './firebase.js';
 import User from '../models/User.js';
+import { getTripMembership } from '../utils/tripMembership.js';
 
 let io = null;
 
@@ -36,6 +37,26 @@ export function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     socket.join('trips:discovery');
+    socket.join(`user:${socket.data.userId}`);
+
+    socket.on('chat:join', async (payload, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      const tripId = String(payload?.tripId || '');
+      try {
+        const membership = await getTripMembership(tripId, socket.data.userId);
+        if (!membership) {
+          return reply({ ok: false, message: 'Only the host and accepted participants can join this chat.' });
+        }
+        socket.join(`trip-chat:${tripId}`);
+        return reply({ ok: true });
+      } catch {
+        return reply({ ok: false, message: 'Could not join the chat.' });
+      }
+    });
+
+    socket.on('chat:leave', (payload) => {
+      socket.leave(`trip-chat:${String(payload?.tripId || '')}`);
+    });
   });
 
   return io;
@@ -54,4 +75,14 @@ export function emitTripsChanged(payload = {}) {
     ...payload,
     timestamp: new Date().toISOString(),
   });
+}
+
+export function emitToUser(userId, event, payload) {
+  if (!io || !userId) return;
+  io.to(`user:${userId}`).emit(event, payload);
+}
+
+export function emitToTripChat(tripId, event, payload) {
+  if (!io) return;
+  io.to(`trip-chat:${tripId}`).emit(event, payload);
 }

@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthProvider from './context/AuthContext';
+import ChatsPage from './pages/ChatsPage';
 import HomePage from './pages/HomePage';
 import HostRequestsPage from './pages/HostRequestsPage';
 import HostTripPage from './pages/HostTripPage';
@@ -89,6 +90,24 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'admin']}>
                 <HostRequestsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/chats"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'admin']}>
+                <ChatsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/chats/:tripId"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'admin']}>
+                <ChatsPage />
               </ProtectedRoute>
             }
           />

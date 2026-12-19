@@ -7,6 +7,7 @@ import DestinationWeather from '../components/DestinationWeather';
 import JoinRequestButton from '../components/JoinRequestButton';
 import { useAuth } from '../context/authHelpers';
 import Loading from '../components/Loading';
+import TripQuestions from '../components/TripQuestions';
 import { useLiveTrips } from '../hooks/useRemoteData';
 import { categoryLabel, formatMoney } from '../utils/budget';
 import './tripDetails.css';
@@ -269,6 +270,7 @@ function TripDetails({ tripId }) {
           <DestinationWeather trip={trip} />
           <TripHost host={trip.hostSummary} />
           <TripPlan trip={trip} />
+          <TripQuestions trip={trip} />
         </div>
       </div>
     </>

@@ -437,3 +437,102 @@ export async function checkTripHolidays(startDate, endDate, country = 'BD') {
   }
   return result.data;
 }
+
+// ---- Public Trip Q&A and Notifications (Member 3 - F11) ----
+
+async function sendJson(url, method, body, fallbackMessage) {
+  const response = await fetch(url, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(await getAuthHeaders()),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || fallbackMessage);
+  }
+  return result;
+}
+
+export async function getTripQuestions(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/questions`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data) {
+    throw new Error(result?.message || 'Failed to load questions.');
+  }
+  return result.data;
+}
+
+export function askTripQuestion(tripId, text) {
+  return sendJson(`/api/trips/${tripId}/questions`, 'POST', { text }, 'Failed to post your question.');
+}
+
+export function replyToTripQuestion(tripId, questionId, text) {
+  return sendJson(
+    `/api/trips/${tripId}/questions/${questionId}/replies`,
+    'POST',
+    { text },
+    'Failed to post your reply.'
+  );
+}
+
+export function deleteTripQuestion(tripId, questionId) {
+  return sendJson(`/api/trips/${tripId}/questions/${questionId}`, 'DELETE', null, 'Failed to delete the question.');
+}
+
+export async function getNotifications() {
+  const response = await fetch('/api/notifications', {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data) {
+    throw new Error(result?.message || 'Failed to load notifications.');
+  }
+  return result.data;
+}
+
+export function markNotificationRead(notificationId) {
+  return sendJson(`/api/notifications/${notificationId}/read`, 'PATCH', null, 'Failed to update notification.');
+}
+
+export function markAllNotificationsRead() {
+  return sendJson('/api/notifications/read-all', 'PATCH', null, 'Failed to update notifications.');
+}
+
+// ---- Private Trip Group Messaging (Member 3 - F12) ----
+
+export async function getMyChats() {
+  const response = await fetch('/api/chats', {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !Array.isArray(result?.data)) {
+    throw new Error(result?.message || 'Failed to load your chats.');
+  }
+  return result.data;
+}
+
+export async function getTripMessages(tripId, before = '') {
+  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+  const response = await fetch(`/api/trips/${tripId}/messages${query}`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.data) {
+    throw new Error(result?.message || 'Failed to load messages.');
+  }
+  return result.data;
+}
+
+export async function sendTripMessage(tripId, text) {
+  const result = await sendJson(`/api/trips/${tripId}/messages`, 'POST', { text }, 'Failed to send message.');
+  return result.data;
+}
