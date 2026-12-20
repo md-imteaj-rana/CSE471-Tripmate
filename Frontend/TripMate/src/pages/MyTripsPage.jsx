@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getMyTrips } from '../api/tripApi';
 import AppShell from '../components/AppShell';
 import Loading from '../components/Loading';
@@ -80,6 +80,11 @@ function MyTripCard({ trip, onOpen }) {
         <button type="button" className="nav-btn" onClick={() => onOpen(trip.tripId)}>
           View Details
         </button>
+        {hosting && (
+          <Link to={`/host-requests?trip=${trip.tripId}`} className="nav-btn">
+            Manage Join Requests
+          </Link>
+        )}
       </div>
     </article>
   );

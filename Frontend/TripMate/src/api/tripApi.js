@@ -536,3 +536,57 @@ export async function sendTripMessage(tripId, text) {
   const result = await sendJson(`/api/trips/${tripId}/messages`, 'POST', { text }, 'Failed to send message.');
   return result.data;
 }
+
+// ---- Manual Payment Tracking (Member 4 - F15) ----
+
+export async function getTripPayments(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/payments`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || 'Failed to load payment records.');
+  }
+  return result.data;
+}
+
+export async function updateAttendeePayment(tripId, userId, payload) {
+  const response = await fetch(`/api/trips/${tripId}/payments/${userId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+    body: JSON.stringify(payload),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || 'Failed to update the payment record.');
+  }
+  return result;
+}
+
+// ---- Reviews, Ratings and Travel Guide Badge (Member 4 - F16) ----
+
+export async function getTripReviews(tripId) {
+  const response = await fetch(`/api/trips/${tripId}/reviews`, {
+    cache: 'no-store',
+    headers: await getAuthHeaders(),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || 'Failed to load reviews.');
+  }
+  return result.data;
+}
+
+export async function submitTripReview(tripId, rating, comment) {
+  const response = await fetch(`/api/trips/${tripId}/reviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+    body: JSON.stringify({ rating, comment }),
+  });
+  const result = await parseJsonSafely(response);
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || 'Failed to submit the review.');
+  }
+  return result;
+}

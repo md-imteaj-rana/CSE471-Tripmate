@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import '../models/University.js';
+import '../models/User.js';
 import AttendeePayment from '../models/AttendeePayment.js';
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';

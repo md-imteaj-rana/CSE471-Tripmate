@@ -113,6 +113,14 @@ export default function AppShell({
 
             <button
               type="button"
+              className={`nav-btn ${location.pathname.startsWith('/host-requests') ? 'nav-btn--active' : ''}`}
+              onClick={() => navigate('/host-requests')}
+            >
+              Join Requests
+            </button>
+
+            <button
+              type="button"
               className={`nav-btn ${location.pathname.startsWith('/chats') ? 'nav-btn--active' : ''}`}
               onClick={() => navigate('/chats')}
             >

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { recalculateHostReputation } from '../utils/reputation.js';
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 import '../models/User.js';
@@ -632,6 +633,7 @@ export async function updateTrip(req, res, next) {
     }
 
     await trip.save();
+    if (trip.status === 'completed') await recalculateHostReputation(trip.hostId);
     await trip.populate(HOST_POPULATE);
 
     emitTripsChanged({ action: 'updated', tripId: String(trip._id), status: trip.status });

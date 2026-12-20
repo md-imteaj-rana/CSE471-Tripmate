@@ -21,6 +21,8 @@ import {
   saveTripItinerary,
 } from '../controllers/itineraryController.js';
 import { checkTripHolidays } from '../controllers/holidayController.js';
+import { getTripPayments, updateAttendeePayment } from '../controllers/paymentController.js';
+import { getTripReviews, submitTripReview } from '../controllers/reviewController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
@@ -38,6 +40,14 @@ router.get('/holidays/check', requireAuth, requireRole('student', 'admin'), chec
 router.post('/budget/calculate', requireAuth, requireRole('student', 'admin'), calculateBudget);
 router.get('/:tripId/budget', requireAuth, requireRole('student', 'admin'), getTripBudget);
 router.put('/:tripId/budget', requireAuth, requireRole('student', 'admin'), saveTripBudget);
+
+// Manual Payment Tracking (Member 4 - F15)
+router.get('/:tripId/payments', requireAuth, requireRole('student', 'admin'), getTripPayments);
+router.put('/:tripId/payments/:userId', requireAuth, requireRole('student', 'admin'), updateAttendeePayment);
+
+// Reviews, Ratings and Travel Guide Badge (Member 4 - F16)
+router.get('/:tripId/reviews', requireAuth, requireRole('student', 'admin'), getTripReviews);
+router.post('/:tripId/reviews', requireAuth, requireRole('student', 'admin'), submitTripReview);
 
 // Collaborative Trip Itinerary Management (Member 2 - F7)
 router.get('/:tripId/itinerary', requireAuth, requireRole('student', 'admin'), getTripItinerary);

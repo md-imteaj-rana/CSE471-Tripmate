@@ -2,7 +2,9 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addTripToGoogleCalendar, getMyTripDetails } from '../api/tripApi';
 import AppShell from '../components/AppShell';
+import HostPaymentPanel from '../components/HostPaymentPanel';
 import Loading from '../components/Loading';
+import TripReviewsPanel from '../components/TripReviewsPanel';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { categoryLabel, formatMoney } from '../utils/budget';
 import { formatDate, formatDateTime } from '../utils/format';
@@ -325,12 +327,16 @@ export default function MyTripDetailsPage() {
         </section>
       )}
 
+      {hosting && <HostPaymentPanel tripId={trip._id} />}
+
       {hosting && trip.paymentInstructions && (
         <section className="my-trip__card">
           <h2 className="my-trips__section-title">Payment Instructions (shown to participants)</h2>
           <p>{trip.paymentInstructions}</p>
         </section>
       )}
+
+      <TripReviewsPanel tripId={trip._id} onSubmitted={refresh} />
 
       <section className="my-trip__card">
         <h2 className="my-trips__section-title">Host & Trip Chat</h2>
@@ -342,14 +348,7 @@ export default function MyTripDetailsPage() {
             : ''}
           {host.travelGuideBadge?.earned ? ' · Travel Guide' : ''}
         </p>
-        <button
-          type="button"
-          className="nav-btn"
-          disabled
-          title="Private trip chat will be enabled in Module 3 (F12)"
-        >
-          Open Trip Chat (coming in Module 3)
-        </button>
+        <Link to={`/chats/${trip._id}`} className="nav-btn">OPEN TRIP CHAT</Link>
       </section>
 
       {!hosting && <CalendarAction tripId={trip._id} calendar={calendar} onAdded={refresh} />}
