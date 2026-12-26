@@ -19,6 +19,7 @@ function timeAgo(value) {
 export default function NotificationBell() {
   const navigate = useNavigate();
   const wrapperRef = useRef(null);
+  const seenIdsRef = useRef(new Set());
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -27,6 +28,7 @@ export default function NotificationBell() {
   const load = useCallback(() => {
     getNotifications()
       .then((data) => {
+        seenIdsRef.current = new Set(data.notifications.map((n) => n._id));
         setNotifications(data.notifications);
         setUnreadCount(data.unreadCount);
         setError('');
@@ -41,8 +43,11 @@ export default function NotificationBell() {
   useSocketEvents(
     {
       'notification:new': (notification) => {
+        if (!seenIdsRef.current.has(notification._id)) {
+          seenIdsRef.current.add(notification._id);
+          setUnreadCount((count) => count + 1);
+        }
         setNotifications((prev) => [notification, ...prev.filter((n) => n._id !== notification._id)].slice(0, 20));
-        setUnreadCount((count) => count + 1);
       },
     },
     { onConnect: load }

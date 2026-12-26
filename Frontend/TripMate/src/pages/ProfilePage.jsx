@@ -90,6 +90,22 @@ export default function ProfilePage() {
             <strong>University:</strong>{' '}
             {user?.university ? `${user.university.name} (${user.university.shortName})` : 'Not linked'}
           </span>
+          <span>
+            <strong>Host Rating:</strong>{' '}
+            {user?.ratingSummary?.reviewCount > 0
+              ? `${Number(user.ratingSummary.average).toFixed(1)} / 5 (${user.ratingSummary.reviewCount} ${
+                  user.ratingSummary.reviewCount === 1 ? 'review' : 'reviews'
+                })`
+              : 'No reviews yet'}
+          </span>
+          <span>
+            <strong>Travel Guide Badge:</strong>{' '}
+            {user?.travelGuideBadge?.earned ? (
+              <span className="status-badge">Travel Guide</span>
+            ) : (
+              'Not earned yet (requires 10 completed hosted trips & 3.5+ rating)'
+            )}
+          </span>
         </div>
 
         {error && (

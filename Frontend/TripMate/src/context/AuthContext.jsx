@@ -175,10 +175,10 @@ export default function AuthProvider({ children }) {
     return dbUser;
   }
 
-  async function getToken() {
+  const getToken = useCallback(async () => {
     if (!auth.currentUser) return '';
     return auth.currentUser.getIdToken();
-  }
+  }, []);
 
   const value = {
     firebaseUser,

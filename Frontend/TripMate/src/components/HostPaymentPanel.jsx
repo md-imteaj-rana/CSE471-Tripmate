@@ -62,11 +62,11 @@ function AttendeeRow({ tripId, row, currency, onSaved }) {
       </div>
       <label>
         Amount due
-        <input type="number" min="0" step="1" value={due} onChange={onAmountChange(setDue, due, paid)} />
+        <input type="number" min="0" step="0.01" value={due} onChange={onAmountChange(setDue, due, paid)} />
       </label>
       <label>
         Amount paid
-        <input type="number" min="0" step="1" value={paid} onChange={onAmountChange(setPaid, due, paid)} />
+        <input type="number" min="0" step="0.01" value={paid} onChange={onAmountChange(setPaid, due, paid)} />
       </label>
       <label>
         Remaining

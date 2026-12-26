@@ -3,9 +3,6 @@ import Trip from '../models/Trip.js';
 import { BUDGET_CATEGORIES, buildBudget, getBreakdown } from '../utils/budgetCalculator.js';
 import { emitTripsChanged } from '../config/socket.js';
 
-// Same temporary host ID as tripController until shared login is added by the team
-const DEFAULT_HOST_ID = '660000000000000000000001';
-
 function budgetResponse(trip) {
   return {
     tripId: trip._id,
@@ -26,6 +23,12 @@ export async function getTripBudget(req, res, next) {
 
     const trip = await Trip.findById(tripId);
     if (!trip) {
+      return res.status(404).json({ success: false, message: 'Trip not found.' });
+    }
+
+    const isHost = req.user && String(trip.hostId) === String(req.user._id);
+    const isAdmin = req.user?.role === 'admin';
+    if (trip.status === 'draft' && !isHost && !isAdmin) {
       return res.status(404).json({ success: false, message: 'Trip not found.' });
     }
 
@@ -61,9 +64,8 @@ export async function saveTripBudget(req, res, next) {
       return res.status(404).json({ success: false, message: 'Trip not found.' });
     }
 
-    // Only the host may change the budget (user comes from auth once the team adds login)
-    const currentUserId = String(req.user?._id || DEFAULT_HOST_ID);
-    if (String(trip.hostId) !== currentUserId) {
+    // Only the host may change the budget
+    if (String(trip.hostId) !== String(req.user._id)) {
       return res
         .status(403)
         .json({ success: false, message: 'Only the trip host can edit the budget.' });

@@ -633,7 +633,6 @@ export async function updateTrip(req, res, next) {
     }
 
     await trip.save();
-    if (trip.status === 'completed') await recalculateHostReputation(trip.hostId);
     await trip.populate(HOST_POPULATE);
 
     emitTripsChanged({ action: 'updated', tripId: String(trip._id), status: trip.status });
@@ -777,6 +776,7 @@ export async function updateTripStatus(req, res, next) {
     }
 
     await trip.save();
+    if (trip.status === 'completed') await recalculateHostReputation(trip.hostId);
     await trip.populate(HOST_POPULATE);
 
     const acceptedCount = await countAccepted(trip._id);

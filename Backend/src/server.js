@@ -1,38 +1,93 @@
 import './config/env.js';
 import { once } from 'node:events';
 import http from 'http';
+import mongoose from 'mongoose';
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
-import { emitTripsChanged, initSocket } from './config/socket.js';
+import { emitToTripChat, emitToUser, emitTripsChanged, initSocket } from './config/socket.js';
+import AttendeePayment from './models/AttendeePayment.js';
+import Notification from './models/Notification.js';
 import Trip from './models/Trip.js';
+import TripMessage from './models/TripMessage.js';
 import TripParticipant from './models/TripParticipant.js';
+import TripQuestion from './models/TripQuestion.js';
+import TripReview from './models/TripReview.js';
+import User from './models/User.js';
 import { ensureDefaultUniversities } from './utils/ensureDefaultUniversities.js';
+import { formatNotification } from './utils/notify.js';
 
 const PORT = process.env.PORT || 5001;
 
 let server;
 const changeStreams = [];
 
-function watchTripChanges(model) {
+function watchDatabaseChanges() {
+  const tripCollections = new Set([
+    Trip.collection.name,
+    TripParticipant.collection.name,
+    User.collection.name,
+    TripQuestion.collection.name,
+    AttendeePayment.collection.name,
+    TripReview.collection.name,
+  ]);
+
   try {
-    const stream = model.watch();
+    // One database-level change stream syncs writes from ANY teammate's backend on shared MongoDB Atlas.
+    const stream = mongoose.connection.db.watch();
     changeStreams.push(stream);
-    stream.on('change', (change) => {
-      if (model === TripParticipant) {
-        // Refresh through authenticated endpoints without broadcasting request or user IDs.
-        emitTripsChanged({ action: 'participation-changed' });
+
+    stream.on('change', async (change) => {
+      const coll = change.ns?.coll;
+      const op = change.operationType || 'changed';
+
+      if (coll === Notification.collection.name && op === 'insert' && change.fullDocument) {
+        const doc = change.fullDocument;
+        if (doc.recipientId) {
+          emitToUser(String(doc.recipientId), 'notification:new', formatNotification(doc));
+        }
         return;
       }
-      emitTripsChanged({
-        action: change.operationType || 'changed',
-        tripId: change.documentKey?._id ? String(change.documentKey._id) : undefined,
-      });
+
+      if (coll === TripMessage.collection.name && op === 'insert' && change.fullDocument) {
+        try {
+          const doc = change.fullDocument;
+          const [sender, trip] = await Promise.all([
+            User.findById(doc.senderId).select('username profile.displayName profile.avatarUrl').lean(),
+            Trip.findById(doc.tripId).select('hostId').lean(),
+          ]);
+          emitToTripChat(String(doc.tripId), 'chat:message', {
+            _id: doc._id,
+            tripId: doc.tripId,
+            text: doc.text,
+            createdAt: doc.createdAt,
+            sender: {
+              _id: sender?._id || doc.senderId,
+              displayName: sender?.profile?.displayName || sender?.username || 'TripMate member',
+              avatarUrl: sender?.profile?.avatarUrl || '',
+            },
+            isHost: Boolean(trip && String(doc.senderId) === String(trip.hostId)),
+          });
+        } catch (err) {
+          console.warn('Could not broadcast chat message change:', err.message);
+        }
+        return;
+      }
+
+      if (tripCollections.has(coll)) {
+        emitTripsChanged({
+          action: `${coll}:${op}`,
+          tripId: coll === Trip.collection.name && change.documentKey?._id
+            ? String(change.documentKey._id)
+            : undefined,
+        });
+      }
     });
+
     stream.on('error', (err) => {
-      console.warn(`MongoDB ${model.modelName} change stream paused:`, err.message);
+      console.warn('MongoDB database change stream paused:', err.message);
     });
   } catch (err) {
-    console.warn(`MongoDB ${model.modelName} change stream unavailable:`, err.message);
+    console.warn('MongoDB database change stream unavailable:', err.message);
   }
 }
 
@@ -63,8 +118,7 @@ async function startServer() {
     server.off('request', starting);
     server.on('request', app);
     initSocket(server);
-    watchTripChanges(Trip);
-    watchTripChanges(TripParticipant);
+    watchDatabaseChanges();
 
     console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   } catch (error) {
