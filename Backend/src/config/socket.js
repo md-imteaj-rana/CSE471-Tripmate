@@ -23,7 +23,11 @@ export function initSocket(httpServer) {
         return next(new Error('Authentication required for realtime updates.'));
       }
       const decoded = await verifyFirebaseToken(token);
-      const user = await User.findOne({ firebaseUid: decoded.uid }).select('_id role accountStatus');
+      const normalizedEmail = decoded.email?.toLowerCase().trim();
+      let user = await User.findOne({ firebaseUid: decoded.uid }).select('_id role accountStatus');
+      if (!user && normalizedEmail) {
+        user = await User.findOne({ email: normalizedEmail }).select('_id role accountStatus');
+      }
       if (!user || user.accountStatus === 'suspended') {
         return next(new Error('Unauthorized socket connection.'));
       }

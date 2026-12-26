@@ -113,6 +113,9 @@ export default function JoinRequestButton({ trip, onRefresh }) {
             YOU&apos;RE IN
           </button>
           <p className="join-note">The host accepted your request.</p>
+          <Link to={`/my-trips/${trip._id}`} className="nav-btn auth-link-btn">
+            Open Private Trip Details
+          </Link>
         </>
       )}
 

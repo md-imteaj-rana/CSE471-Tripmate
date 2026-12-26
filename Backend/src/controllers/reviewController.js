@@ -4,6 +4,7 @@ import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 import TripReview from '../models/TripReview.js';
 import '../models/User.js';
+import { emitTripsChanged } from '../config/socket.js';
 import { recalculateHostReputation } from '../utils/reputation.js';
 
 async function loadTrip(req, res) {
@@ -119,6 +120,7 @@ export async function submitTripReview(req, res, next) {
     }
 
     const reputation = await recalculateHostReputation(trip.hostId);
+    emitTripsChanged({ action: 'review-submitted', tripId: String(trip._id) });
     res.status(201).json({ success: true, message: 'Thank you! Your review was submitted.', data: reputation });
   } catch (error) {
     next(error);

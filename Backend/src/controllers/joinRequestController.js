@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 import { emitTripsChanged } from '../config/socket.js';
+import { notifyUser } from '../utils/notify.js';
 import { countAccepted, findScheduleConflict, isRegistrationOpen } from '../utils/tripRules.js';
 
 const TRIP_FIELDS = 'title destination startAt endAt maxParticipants status coverImageUrl hostId';
@@ -93,6 +94,17 @@ export async function requestToJoin(req, res, next) {
     } else {
       request = await TripParticipant.create({ tripId: trip._id, userId: req.user._id });
     }
+
+    const studentName = req.user?.profile?.displayName || req.user?.username || 'A student';
+    await notifyUser({
+      recipientId: trip.hostId,
+      actorId: req.user._id,
+      tripId: trip._id,
+      type: 'join_request_received',
+      title: 'New join request',
+      message: `${studentName} requested to join "${trip.title}".`,
+      link: `/host-requests?trip=${trip._id}`,
+    });
 
     emitTripsChanged({ action: 'join-requested', tripId: String(trip._id) });
 

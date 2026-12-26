@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { addTripToGoogleCalendar, getMyTripDetails } from '../api/tripApi';
+import { addTripToGoogleCalendar, getMyTripDetails, updateTrip } from '../api/tripApi';
 import AppShell from '../components/AppShell';
 import HostPaymentPanel from '../components/HostPaymentPanel';
 import Loading from '../components/Loading';
 import TripReviewsPanel from '../components/TripReviewsPanel';
-import { useRemoteData } from '../hooks/useRemoteData';
+import { useLiveTrips } from '../hooks/useRemoteData';
 import { categoryLabel, formatMoney } from '../utils/budget';
 import { formatDate, formatDateTime } from '../utils/format';
 import { googleClientId, requestCalendarAccessToken } from '../utils/googleCalendar';
@@ -96,11 +96,267 @@ function CalendarAction({ tripId, calendar, onAdded }) {
   );
 }
 
+function toDateTimeInput(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function PrivateDetailsEditor({ trip, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [form, setForm] = useState({
+    transportMode: trip.transport?.mode || '',
+    departureCity: trip.transport?.departureCity || '',
+    departureAt: toDateTimeInput(trip.transport?.departureAt),
+    meetingPoint: trip.transport?.meetingPoint || '',
+    returnAt: toDateTimeInput(trip.transport?.returnAt),
+    transportNote: trip.transport?.note || '',
+    accName: trip.accommodation?.name || '',
+    accLocation: trip.accommodation?.location || '',
+    checkInAt: toDateTimeInput(trip.accommodation?.checkInAt),
+    checkOutAt: toDateTimeInput(trip.accommodation?.checkOutAt),
+    roomType: trip.accommodation?.roomType || '',
+    accNote: trip.accommodation?.note || '',
+    paymentInstructions: trip.paymentInstructions || '',
+  });
+
+  function setField(key, value) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setError('');
+    setSuccess('');
+  }
+
+  async function handleSave(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      await updateTrip(trip._id, {
+        privateDetails: {
+          transport: {
+            mode: form.transportMode,
+            departureCity: form.departureCity,
+            departureAt: form.departureAt || null,
+            meetingPoint: form.meetingPoint,
+            returnAt: form.returnAt || null,
+            note: form.transportNote,
+          },
+          accommodation: {
+            name: form.accName,
+            location: form.accLocation,
+            checkInAt: form.checkInAt || null,
+            checkOutAt: form.checkOutAt || null,
+            roomType: form.roomType,
+            note: form.accNote,
+          },
+          paymentInstructions: form.paymentInstructions,
+        },
+      });
+      setSuccess('Private logistics and payment instructions saved.');
+      onSaved();
+    } catch (err) {
+      setError(err.message || 'Could not save private trip details.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="my-trip__card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <h2 className="my-trips__section-title" style={{ margin: 0 }}>
+          Private Logistics &amp; Payment Instructions
+        </h2>
+        <button
+          type="button"
+          className="nav-btn"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          {open ? 'Hide Editor' : 'Edit Private Details'}
+        </button>
+      </div>
+      <p className="my-trips__muted">
+        Only you and accepted participants can see these transport, accommodation, and payment instructions.
+      </p>
+
+      {error && (
+        <div className="alert alert--error" role="alert">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="alert alert--success" role="status">
+          {success}
+        </div>
+      )}
+
+      {open && (
+        <form className="manage-edit-form" onSubmit={handleSave}>
+          <div className="two-col-grid">
+            <div className="stacked-field">
+              <label htmlFor="priv-t-mode">Transport Type</label>
+              <input
+                id="priv-t-mode"
+                type="text"
+                className="pill-input"
+                placeholder="e.g. AC Bus"
+                value={form.transportMode}
+                onChange={(e) => setField('transportMode', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-t-city">Departure City</label>
+              <input
+                id="priv-t-city"
+                type="text"
+                className="pill-input"
+                placeholder="e.g. Dhaka"
+                value={form.departureCity}
+                onChange={(e) => setField('departureCity', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-t-dep">Departure Date &amp; Time</label>
+              <input
+                id="priv-t-dep"
+                type="datetime-local"
+                className="pill-input"
+                value={form.departureAt}
+                onChange={(e) => setField('departureAt', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-t-ret">Return Date &amp; Time</label>
+              <input
+                id="priv-t-ret"
+                type="datetime-local"
+                className="pill-input"
+                value={form.returnAt}
+                onChange={(e) => setField('returnAt', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-t-meet">Meeting Point</label>
+              <input
+                id="priv-t-meet"
+                type="text"
+                className="pill-input"
+                placeholder="e.g. Mohakhali Bus Counter"
+                value={form.meetingPoint}
+                onChange={(e) => setField('meetingPoint', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-t-note">Transport Note</label>
+              <input
+                id="priv-t-note"
+                type="text"
+                className="pill-input"
+                placeholder="Bus number or seat note"
+                value={form.transportNote}
+                onChange={(e) => setField('transportNote', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-name">Accommodation Name</label>
+              <input
+                id="priv-a-name"
+                type="text"
+                className="pill-input"
+                placeholder="e.g. Hotel Sea Crown"
+                value={form.accName}
+                onChange={(e) => setField('accName', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-loc">Accommodation Location</label>
+              <input
+                id="priv-a-loc"
+                type="text"
+                className="pill-input"
+                placeholder="Street or landmark"
+                value={form.accLocation}
+                onChange={(e) => setField('accLocation', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-in">Check-in</label>
+              <input
+                id="priv-a-in"
+                type="datetime-local"
+                className="pill-input"
+                value={form.checkInAt}
+                onChange={(e) => setField('checkInAt', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-out">Check-out</label>
+              <input
+                id="priv-a-out"
+                type="datetime-local"
+                className="pill-input"
+                value={form.checkOutAt}
+                onChange={(e) => setField('checkOutAt', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-room">Room Type</label>
+              <input
+                id="priv-a-room"
+                type="text"
+                className="pill-input"
+                placeholder="e.g. Shared Twin Room"
+                value={form.roomType}
+                onChange={(e) => setField('roomType', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field">
+              <label htmlFor="priv-a-note">Accommodation Note</label>
+              <input
+                id="priv-a-note"
+                type="text"
+                className="pill-input"
+                placeholder="Check-in contact or booking info"
+                value={form.accNote}
+                onChange={(e) => setField('accNote', e.target.value)}
+              />
+            </div>
+            <div className="stacked-field" style={{ gridColumn: '1 / -1' }}>
+              <label htmlFor="priv-pay">Payment Instructions (shown to accepted participants)</label>
+              <textarea
+                id="priv-pay"
+                className="description-textarea"
+                style={{ minHeight: '72px' }}
+                placeholder="e.g. Send advance via bKash 017XXXXXXXX and share TrxID in group chat."
+                value={form.paymentInstructions}
+                onChange={(e) => setField('paymentInstructions', e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit" className="btn-primary manage-btn" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Private Details'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export default function MyTripDetailsPage() {
   const { tripId } = useParams();
   const navigate = useNavigate();
   const load = useCallback(() => getMyTripDetails(tripId), [tripId]);
-  const { data, loading, error, refresh } = useRemoteData(load);
+  const { data, loading, error, refresh } = useLiveTrips(load);
 
   if (loading && !data) {
     return (
@@ -192,6 +448,10 @@ export default function MyTripDetailsPage() {
           </div>
         </div>
       </section>
+
+      {hosting && !['completed', 'cancelled'].includes(trip.status) && (
+        <PrivateDetailsEditor key={trip._id} trip={trip} onSaved={refresh} />
+      )}
 
       <div className="my-trip__grid">
         <section className="my-trip__card">

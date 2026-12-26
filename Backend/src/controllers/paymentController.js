@@ -4,6 +4,7 @@ import AttendeePayment from '../models/AttendeePayment.js';
 import Trip from '../models/Trip.js';
 import TripParticipant from '../models/TripParticipant.js';
 import '../models/User.js';
+import { emitTripsChanged } from '../config/socket.js';
 import { formatPayment } from '../utils/myTrips.js';
 
 const STATUSES = ['unpaid', 'partially_paid', 'paid', 'refunded_settled'];
@@ -120,16 +121,24 @@ export async function updateAttendeePayment(req, res, next) {
 
     const existing = await AttendeePayment.findOne({ tripId: trip._id, userId });
     const body = req.body || {};
-    const amountDue = body.amountDue !== undefined ? Number(body.amountDue) : existing?.amountDue ?? 0;
-    const amountPaid = body.amountPaid !== undefined ? Number(body.amountPaid) : existing?.amountPaid ?? 0;
+    const rawDue = body.amountDue !== undefined ? Number(body.amountDue) : existing?.amountDue ?? 0;
+    const rawPaid = body.amountPaid !== undefined ? Number(body.amountPaid) : existing?.amountPaid ?? 0;
 
-    for (const [label, value] of [['Amount due', amountDue], ['Amount paid', amountPaid]]) {
-      if (!Number.isFinite(value) || value < 0 || !Number.isInteger(value) || value > 100000000) {
+    for (const [label, value] of [['Amount due', rawDue], ['Amount paid', rawPaid]]) {
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 100000000 ||
+        Math.abs(value * 100 - Math.round(value * 100)) > 1e-6
+      ) {
         return res
           .status(400)
-          .json({ success: false, message: `${label} must be a whole number of 0 or more.` });
+          .json({ success: false, message: `${label} must be 0 or more with at most 2 decimal places.` });
       }
     }
+
+    const amountDue = Math.round(rawDue * 100) / 100;
+    const amountPaid = Math.round(rawPaid * 100) / 100;
 
     let status = body.status ? String(body.status) : deriveStatus(amountDue, amountPaid);
     if (!STATUSES.includes(status)) {
@@ -154,6 +163,8 @@ export async function updateAttendeePayment(req, res, next) {
       { amountDue, amountPaid, status, note, updatedBy: req.user._id, lastUpdatedAt: new Date() },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
+
+    emitTripsChanged({ action: 'payment-updated', tripId: String(trip._id) });
 
     res.status(200).json({
       success: true,
