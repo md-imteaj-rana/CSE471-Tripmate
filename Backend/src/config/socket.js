@@ -8,7 +8,7 @@ let io = null;
 /**
  * Attaches Socket.IO to the HTTP server and authenticates socket connections when a token is provided.
  */
-export function initSocket(httpServer) {
+export function initSocket(httpServer, ensureDatabase) {
   io = new Server(httpServer, {
     cors: {
       origin: process.env.CLIENT_URL || 'http://localhost:5173',
@@ -23,6 +23,7 @@ export function initSocket(httpServer) {
         return next(new Error('Authentication required for realtime updates.'));
       }
       const decoded = await verifyFirebaseToken(token);
+      if (ensureDatabase) await ensureDatabase();
       const normalizedEmail = decoded.email?.toLowerCase().trim();
       let user = await User.findOne({ firebaseUid: decoded.uid }).select('_id role accountStatus');
       if (!user && normalizedEmail) {

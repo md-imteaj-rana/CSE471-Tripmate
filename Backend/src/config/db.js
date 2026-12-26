@@ -19,9 +19,10 @@ export async function connectDB() {
 
   const conn = await mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 10000,
+    ...(process.env.VERCEL && { maxPoolSize: 10, maxIdleTimeMS: 60000 }),
   });
 
-  console.log(`You successfully connected to MongoDB! (${conn.connection.host}/${conn.connection.name})`);
+  console.log('Connected to MongoDB.');
   return conn.connection;
 }
 

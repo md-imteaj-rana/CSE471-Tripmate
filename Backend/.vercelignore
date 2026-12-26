@@ -1,0 +1,8 @@
+.env
+.env.*
+node_modules/
+test/
+*.md
+.DS_Store
+src/utils/seed.js
+src/server.js

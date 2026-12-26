@@ -1,95 +1,16 @@
 import './config/env.js';
 import { once } from 'node:events';
 import http from 'http';
-import mongoose from 'mongoose';
+import { watchDatabaseChanges } from './config/changeStream.js';
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
-import { emitToTripChat, emitToUser, emitTripsChanged, initSocket } from './config/socket.js';
-import AttendeePayment from './models/AttendeePayment.js';
-import Notification from './models/Notification.js';
-import Trip from './models/Trip.js';
-import TripMessage from './models/TripMessage.js';
-import TripParticipant from './models/TripParticipant.js';
-import TripQuestion from './models/TripQuestion.js';
-import TripReview from './models/TripReview.js';
-import User from './models/User.js';
+import { initSocket } from './config/socket.js';
 import { ensureDefaultUniversities } from './utils/ensureDefaultUniversities.js';
-import { formatNotification } from './utils/notify.js';
 
 const PORT = process.env.PORT || 5001;
 
 let server;
-const changeStreams = [];
-
-function watchDatabaseChanges() {
-  const tripCollections = new Set([
-    Trip.collection.name,
-    TripParticipant.collection.name,
-    User.collection.name,
-    TripQuestion.collection.name,
-    AttendeePayment.collection.name,
-    TripReview.collection.name,
-  ]);
-
-  try {
-    // One database-level change stream syncs writes from ANY teammate's backend on shared MongoDB Atlas.
-    const stream = mongoose.connection.db.watch();
-    changeStreams.push(stream);
-
-    stream.on('change', async (change) => {
-      const coll = change.ns?.coll;
-      const op = change.operationType || 'changed';
-
-      if (coll === Notification.collection.name && op === 'insert' && change.fullDocument) {
-        const doc = change.fullDocument;
-        if (doc.recipientId) {
-          emitToUser(String(doc.recipientId), 'notification:new', formatNotification(doc));
-        }
-        return;
-      }
-
-      if (coll === TripMessage.collection.name && op === 'insert' && change.fullDocument) {
-        try {
-          const doc = change.fullDocument;
-          const [sender, trip] = await Promise.all([
-            User.findById(doc.senderId).select('username profile.displayName profile.avatarUrl').lean(),
-            Trip.findById(doc.tripId).select('hostId').lean(),
-          ]);
-          emitToTripChat(String(doc.tripId), 'chat:message', {
-            _id: doc._id,
-            tripId: doc.tripId,
-            text: doc.text,
-            createdAt: doc.createdAt,
-            sender: {
-              _id: sender?._id || doc.senderId,
-              displayName: sender?.profile?.displayName || sender?.username || 'TripMate member',
-              avatarUrl: sender?.profile?.avatarUrl || '',
-            },
-            isHost: Boolean(trip && String(doc.senderId) === String(trip.hostId)),
-          });
-        } catch (err) {
-          console.warn('Could not broadcast chat message change:', err.message);
-        }
-        return;
-      }
-
-      if (tripCollections.has(coll)) {
-        emitTripsChanged({
-          action: `${coll}:${op}`,
-          tripId: coll === Trip.collection.name && change.documentKey?._id
-            ? String(change.documentKey._id)
-            : undefined,
-        });
-      }
-    });
-
-    stream.on('error', (err) => {
-      console.warn('MongoDB database change stream paused:', err.message);
-    });
-  } catch (err) {
-    console.warn('MongoDB database change stream unavailable:', err.message);
-  }
-}
+let changeStream;
 
 async function tripMateIsRunning() {
   try {
@@ -118,7 +39,7 @@ async function startServer() {
     server.off('request', starting);
     server.on('request', app);
     initSocket(server);
-    watchDatabaseChanges();
+    changeStream = watchDatabaseChanges();
 
     console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
   } catch (error) {
@@ -138,7 +59,7 @@ async function startServer() {
 
 async function shutdown(signal) {
   console.log(`${signal} received. Shutting down gracefully...`);
-  await Promise.allSettled(changeStreams.map((stream) => stream.close()));
+  await changeStream?.close().catch(() => {});
   if (server) {
     server.close(async () => {
       await disconnectDB();

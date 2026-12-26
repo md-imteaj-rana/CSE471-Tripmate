@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { backendOrigin } from '../api/backend';
 import { useAuth } from '../context/authHelpers';
 
 export function useTripsRealtime(onTripsChanged) {
@@ -27,9 +28,9 @@ export function useTripsRealtime(onTripsChanged) {
       if (cancelled || !token) return;
 
       setRealtimeStatus('connecting');
-      socket = io({
+      socket = io(backendOrigin, {
         auth: { token },
-        transports: ['websocket', 'polling'],
+        transports: ['websocket'],
       });
 
       socket.on('connect', () => {

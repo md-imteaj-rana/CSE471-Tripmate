@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { backendOrigin } from '../api/backend';
 import { useAuth } from '../context/authHelpers';
 
 export function useSocketEvents(handlers, { onConnect, enabled = true } = {}) {
@@ -24,7 +25,7 @@ export function useSocketEvents(handlers, { onConnect, enabled = true } = {}) {
       .then((token) => {
         if (cancelled || !token) return;
         setStatus('connecting');
-        socket = io({ auth: { token }, transports: ['websocket', 'polling'] });
+        socket = io(backendOrigin, { auth: { token }, transports: ['websocket'] });
         socketRef.current = socket;
 
         socket.on('connect', () => {

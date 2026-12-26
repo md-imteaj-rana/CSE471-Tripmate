@@ -1,16 +1,15 @@
 import { auth } from '../../firebase.config.js';
+import { apiFetch } from './backend';
 
 async function parseJsonSafely(response) {
   const text = await response.text();
   if (!text) {
-    return {
-      message: 'Cannot reach the backend server. Please make sure "npm run dev" is running inside Backend.',
-    };
+    throw new Error('The TripMate server returned an empty response. Please try again.');
   }
   try {
     return JSON.parse(text);
   } catch {
-    return { message: 'Received an invalid response from the backend server.' };
+    throw new Error('The TripMate server returned an invalid response. Please try again.');
   }
 }
 
@@ -22,7 +21,7 @@ async function getAuthHeaders(explicitToken) {
 // ---- Authentication, Profile & Universities ----
 
 export async function syncUserProfile(idToken, profileData = {}) {
-  const response = await fetch('/api/auth/sync', {
+  const response = await apiFetch('/api/auth/sync', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -31,7 +30,7 @@ export async function syncUserProfile(idToken, profileData = {}) {
     body: JSON.stringify(profileData),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
+  if (!response.ok || !result?.data?._id) {
     const error = new Error(result.message || 'Failed to sync user profile.');
     error.code = result.code;
     throw error;
@@ -40,11 +39,11 @@ export async function syncUserProfile(idToken, profileData = {}) {
 }
 
 export async function getCurrentUser(explicitToken) {
-  const response = await fetch('/api/users/me', {
+  const response = await apiFetch('/api/users/me', {
     headers: await getAuthHeaders(explicitToken),
   });
   const result = await parseJsonSafely(response);
-  if (!response.ok) {
+  if (!response.ok || !result?.data?._id) {
     const err = new Error(result.message || 'Failed to load current user.');
     err.code = result.code;
     throw err;
@@ -53,7 +52,7 @@ export async function getCurrentUser(explicitToken) {
 }
 
 export async function updateMyProfile(profileData) {
-  const response = await fetch('/api/users/me', {
+  const response = await apiFetch('/api/users/me', {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -69,7 +68,7 @@ export async function updateMyProfile(profileData) {
 }
 
 export async function getUniversities() {
-  const response = await fetch('/api/universities');
+  const response = await apiFetch('/api/universities');
   const result = await parseJsonSafely(response);
   if (!response.ok || !Array.isArray(result?.data)) {
     throw new Error(result?.message || 'Failed to load universities.');
@@ -78,7 +77,7 @@ export async function getUniversities() {
 }
 
 export async function createUniversity(data) {
-  const response = await fetch('/api/universities', {
+  const response = await apiFetch('/api/universities', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -98,7 +97,7 @@ export async function createUniversity(data) {
 // Member 1 F3 — public destination only, never private logistics.
 export async function searchDestinations(name, country) {
   const query = new URLSearchParams({ q: name, country });
-  const response = await fetch(`/api/trips/destinations?${query}`, {
+  const response = await apiFetch(`/api/trips/destinations?${query}`, {
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
@@ -109,7 +108,7 @@ export async function searchDestinations(name, country) {
 }
 
 export async function createTrip(tripData) {
-  const response = await fetch('/api/trips', {
+  const response = await apiFetch('/api/trips', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -134,7 +133,7 @@ export async function getTrips(filters = {}) {
   });
 
   const query = params.toString();
-  const response = await fetch(`/api/trips${query ? `?${query}` : ''}`, {
+  const response = await apiFetch(`/api/trips${query ? `?${query}` : ''}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -149,7 +148,7 @@ export async function getTripById(tripId) {
   if (!/^[a-f\d]{24}$/i.test(tripId)) {
     throw new Error('Invalid trip ID.');
   }
-  const response = await fetch(`/api/trips/${tripId}`, {
+  const response = await apiFetch(`/api/trips/${tripId}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -161,7 +160,7 @@ export async function getTripById(tripId) {
 }
 
 export async function getTripWeather(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/weather`, {
+  const response = await apiFetch(`/api/trips/${tripId}/weather`, {
     headers: await getAuthHeaders(),
     cache: 'no-store',
   });
@@ -175,7 +174,7 @@ export async function getTripWeather(tripId) {
 // ---- Budget & Expense Calculator (Member 4 - F13) ----
 
 export async function getTripBudget(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/budget`, {
+  const response = await apiFetch(`/api/trips/${tripId}/budget`, {
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
@@ -186,7 +185,7 @@ export async function getTripBudget(tripId) {
 }
 
 export async function saveTripBudget(tripId, budget) {
-  const response = await fetch(`/api/trips/${tripId}/budget`, {
+  const response = await apiFetch(`/api/trips/${tripId}/budget`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -204,7 +203,7 @@ export async function saveTripBudget(tripId, budget) {
 // ---- Trip Join Requests (Member 3 - F9) ----
 
 export async function requestToJoin(tripId) {
-  const response = await fetch('/api/join-requests', {
+  const response = await apiFetch('/api/join-requests', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -221,7 +220,7 @@ export async function requestToJoin(tripId) {
 
 export async function getMyJoinRequests(tripId) {
   const query = tripId ? `?tripId=${encodeURIComponent(tripId)}` : '';
-  const response = await fetch(`/api/join-requests/mine${query}`, {
+  const response = await apiFetch(`/api/join-requests/mine${query}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -233,7 +232,7 @@ export async function getMyJoinRequests(tripId) {
 }
 
 export async function withdrawJoinRequest(requestId) {
-  const response = await fetch(`/api/join-requests/${requestId}/withdraw`, {
+  const response = await apiFetch(`/api/join-requests/${requestId}/withdraw`, {
     method: 'PATCH',
     headers: await getAuthHeaders(),
   });
@@ -247,7 +246,7 @@ export async function withdrawJoinRequest(requestId) {
 // ---- Trip Management (Member 2 - F6) ----
 
 export async function updateTrip(tripId, updates) {
-  const response = await fetch(`/api/trips/${tripId}`, {
+  const response = await apiFetch(`/api/trips/${tripId}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -263,7 +262,7 @@ export async function updateTrip(tripId, updates) {
 }
 
 export async function publishTrip(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/publish`, {
+  const response = await apiFetch(`/api/trips/${tripId}/publish`, {
     method: 'PATCH',
     headers: await getAuthHeaders(),
   });
@@ -275,7 +274,7 @@ export async function publishTrip(tripId) {
 }
 
 export async function setTripRegistration(tripId, registrationOpen) {
-  const response = await fetch(`/api/trips/${tripId}/registration`, {
+  const response = await apiFetch(`/api/trips/${tripId}/registration`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -291,7 +290,7 @@ export async function setTripRegistration(tripId, registrationOpen) {
 }
 
 export async function updateTripStatus(tripId, status) {
-  const response = await fetch(`/api/trips/${tripId}/status`, {
+  const response = await apiFetch(`/api/trips/${tripId}/status`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -307,7 +306,7 @@ export async function updateTripStatus(tripId, status) {
 }
 
 export async function cancelTrip(tripId, cancellationReason) {
-  const response = await fetch(`/api/trips/${tripId}/cancel`, {
+  const response = await apiFetch(`/api/trips/${tripId}/cancel`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -327,7 +326,7 @@ export async function cancelTrip(tripId, cancellationReason) {
 export async function getHostJoinRequests(status = 'pending', tripId = '') {
   const params = new URLSearchParams({ status });
   if (tripId) params.set('tripId', tripId);
-  const response = await fetch(`/api/join-requests/hosting?${params}`, {
+  const response = await apiFetch(`/api/join-requests/hosting?${params}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -339,7 +338,7 @@ export async function getHostJoinRequests(status = 'pending', tripId = '') {
 }
 
 export async function decideJoinRequest(requestId, decision) {
-  const response = await fetch(`/api/join-requests/${requestId}/${decision}`, {
+  const response = await apiFetch(`/api/join-requests/${requestId}/${decision}`, {
     method: 'PATCH',
     headers: await getAuthHeaders(),
   });
@@ -353,7 +352,7 @@ export async function decideJoinRequest(requestId, decision) {
 // ---- My Trips and Participant Information (Member 4 - F14) ----
 
 export async function getMyTrips() {
-  const response = await fetch('/api/my-trips', {
+  const response = await apiFetch('/api/my-trips', {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -368,7 +367,7 @@ export async function getMyTripDetails(tripId) {
   if (!/^[a-f\d]{24}$/i.test(tripId)) {
     throw new Error('Invalid trip ID.');
   }
-  const response = await fetch(`/api/my-trips/${tripId}`, {
+  const response = await apiFetch(`/api/my-trips/${tripId}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -380,7 +379,7 @@ export async function getMyTripDetails(tripId) {
 }
 
 export async function addTripToGoogleCalendar(tripId, accessToken) {
-  const response = await fetch(`/api/my-trips/${tripId}/calendar`, {
+  const response = await apiFetch(`/api/my-trips/${tripId}/calendar`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -398,7 +397,7 @@ export async function addTripToGoogleCalendar(tripId, accessToken) {
 // ---- Collaborative Trip Itinerary Management (Member 2 - F7) ----
 
 export async function getTripItinerary(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/itinerary`, {
+  const response = await apiFetch(`/api/trips/${tripId}/itinerary`, {
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
@@ -409,7 +408,7 @@ export async function getTripItinerary(tripId) {
 }
 
 export async function saveTripItinerary(tripId, itinerary) {
-  const response = await fetch(`/api/trips/${tripId}/itinerary`, {
+  const response = await apiFetch(`/api/trips/${tripId}/itinerary`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -428,7 +427,7 @@ export async function saveTripItinerary(tripId, itinerary) {
 
 export async function checkTripHolidays(startDate, endDate, country = 'BD') {
   const params = new URLSearchParams({ startDate, endDate, country });
-  const response = await fetch(`/api/trips/holidays/check?${params.toString()}`, {
+  const response = await apiFetch(`/api/trips/holidays/check?${params.toString()}`, {
     headers: await getAuthHeaders(),
   });
   const result = await parseJsonSafely(response);
@@ -441,7 +440,7 @@ export async function checkTripHolidays(startDate, endDate, country = 'BD') {
 // ---- Public Trip Q&A and Notifications (Member 3 - F11) ----
 
 async function sendJson(url, method, body, fallbackMessage) {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     method,
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -457,7 +456,7 @@ async function sendJson(url, method, body, fallbackMessage) {
 }
 
 export async function getTripQuestions(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/questions`, {
+  const response = await apiFetch(`/api/trips/${tripId}/questions`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -486,7 +485,7 @@ export function deleteTripQuestion(tripId, questionId) {
 }
 
 export async function getNotifications() {
-  const response = await fetch('/api/notifications', {
+  const response = await apiFetch('/api/notifications', {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -508,7 +507,7 @@ export function markAllNotificationsRead() {
 // ---- Private Trip Group Messaging (Member 3 - F12) ----
 
 export async function getMyChats() {
-  const response = await fetch('/api/chats', {
+  const response = await apiFetch('/api/chats', {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -521,7 +520,7 @@ export async function getMyChats() {
 
 export async function getTripMessages(tripId, before = '') {
   const query = before ? `?before=${encodeURIComponent(before)}` : '';
-  const response = await fetch(`/api/trips/${tripId}/messages${query}`, {
+  const response = await apiFetch(`/api/trips/${tripId}/messages${query}`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -540,7 +539,7 @@ export async function sendTripMessage(tripId, text) {
 // ---- Manual Payment Tracking (Member 4 - F15) ----
 
 export async function getTripPayments(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/payments`, {
+  const response = await apiFetch(`/api/trips/${tripId}/payments`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -552,7 +551,7 @@ export async function getTripPayments(tripId) {
 }
 
 export async function updateAttendeePayment(tripId, userId, payload) {
-  const response = await fetch(`/api/trips/${tripId}/payments/${userId}`, {
+  const response = await apiFetch(`/api/trips/${tripId}/payments/${userId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify(payload),
@@ -567,7 +566,7 @@ export async function updateAttendeePayment(tripId, userId, payload) {
 // ---- Reviews, Ratings and Travel Guide Badge (Member 4 - F16) ----
 
 export async function getTripReviews(tripId) {
-  const response = await fetch(`/api/trips/${tripId}/reviews`, {
+  const response = await apiFetch(`/api/trips/${tripId}/reviews`, {
     cache: 'no-store',
     headers: await getAuthHeaders(),
   });
@@ -579,7 +578,7 @@ export async function getTripReviews(tripId) {
 }
 
 export async function submitTripReview(tripId, rating, comment) {
-  const response = await fetch(`/api/trips/${tripId}/reviews`, {
+  const response = await apiFetch(`/api/trips/${tripId}/reviews`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ rating, comment }),

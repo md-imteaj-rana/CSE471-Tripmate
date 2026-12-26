@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "env": {
+    "NODE_OPTIONS": "--experimental-require-module"
+  }
+}
